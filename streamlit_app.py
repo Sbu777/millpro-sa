@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 from fpdf import FPDF
+import re
 
 st.set_page_config(page_title="MillPro SA - From Log To Money", layout="wide")
 
@@ -56,19 +57,19 @@ with c2:
 
 if "products" not in st.session_state:
     st.session_state.products = [
-        {"Product": "38x114x3.6m", "Timber": "Pine", "Stock": 1200, "Price": 85, "Status": "✅ In Stock"},
-        {"Product": "50x76x3.6m", "Timber": "Pine", "Stock": 800, "Price": 65, "Status": "✅ In Stock"},
-        {"Product": "76x76x3.0m", "Timber": "Gum", "Stock": 150, "Price": 120, "Status": "⚠️ Low"},
-        {"Product": "38x114x6.0m", "Timber": "Pine", "Stock": 0, "Price": 145, "Status": "❌ Out"},
+        {"Product": "38x114x3.6m", "Timber": "Pine", "Stock": 1200, "Price": 85, "Status": "In Stock"},
+        {"Product": "50x76x3.6m", "Timber": "Pine", "Stock": 800, "Price": 65, "Status": "In Stock"},
+        {"Product": "76x76x3.0m", "Timber": "Gum", "Stock": 150, "Price": 120, "Status": "Low"},
+        {"Product": "38x114x6.0m", "Timber": "Pine", "Stock": 0, "Price": 145, "Status": "Out"},
     ]
 if "machines" not in st.session_state:
     st.session_state.machines = [
-        {"Machine": "Band Saw 1", "Status": "🟢 Good", "Last Service": "5 days ago", "Next Due": "25 days", "Cost": 850},
-        {"Machine": "Band Saw 2", "Status": "🟡 Blade Dull", "Last Service": "12 days ago", "Next Due": "2 days", "Cost": 850},
-        {"Machine": "Edger", "Status": "🟢 Good", "Last Service": "3 days ago", "Next Due": "27 days", "Cost": 400},
-        {"Machine": "Planer", "Status": "🔴 Broken", "Last Service": "20 days ago", "Next Due": "OVERDUE", "Cost": 2400},
-        {"Machine": "Kiln 1", "Status": "🟢 Drying", "Last Service": "10 days ago", "Next Due": "20 days", "Cost": 0},
-        {"Machine": "Forklift", "Status": "🟢 Good", "Last Service": "7 days ago", "Next Due": "23 days", "Cost": 1200},
+        {"Machine": "Band Saw 1", "Status": "Good", "Last Service": "5 days ago", "Next Due": "25 days", "Cost": 850},
+        {"Machine": "Band Saw 2", "Status": "Blade Dull", "Last Service": "12 days ago", "Next Due": "2 days", "Cost": 850},
+        {"Machine": "Edger", "Status": "Good", "Last Service": "3 days ago", "Next Due": "27 days", "Cost": 400},
+        {"Machine": "Planer", "Status": "Broken", "Last Service": "20 days ago", "Next Due": "OVERDUE", "Cost": 2400},
+        {"Machine": "Kiln 1", "Status": "Drying", "Last Service": "10 days ago", "Next Due": "20 days", "Cost": 0},
+        {"Machine": "Forklift", "Status": "Good", "Last Service": "7 days ago", "Next Due": "23 days", "Cost": 1200},
     ]
 if "schedule" not in st.session_state:
     st.session_state.schedule = [
@@ -85,20 +86,33 @@ if "data_logs" not in st.session_state:
 def can_see(allowed):
     return dept == "ALL" or dept in allowed
 
+# --- FIXED PDF - NO MORE CRASH ---
 def clean_text(t):
-    return str(t).encode('latin-1', 'ignore').decode('latin-1')
+    s = str(t)
+    s = s.replace("°", " deg ").replace("✅", "[OK]").replace("⚠️", "[!]").replace("❌", "[OUT]").replace("🟢", "[OK]").replace("🟡", "[!]").replace("🔴", "[BROKEN]")
+    # Keep only normal letters, numbers, punctuation - removes hidden bad chars
+    s = re.sub(r'[^a-zA-Z0-9 \.,:;\/\-\_\(\)\[\]R@%]', ' ', s)
+    s = re.sub(r'\s+', ' ', s)
+    return s.strip()
 
 def make_pdf(title, rows):
     pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
     pdf.set_font("Arial", "B", 16)
     pdf.cell(0, 10, clean_text(f"MillPro SA - {title}"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Arial", "", 11)
     pdf.cell(0, 8, clean_text(f"Generated for: {role} - {user}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 8, "", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Arial", "", 10)
     for r in rows:
         txt = clean_text(r)
-        pdf.multi_cell(0, 8, txt)
+        if not txt:
+            continue
+        # FIX: Reset X to left margin every time, fixed width 190 = NO "not enough space" error
+        pdf.set_x(10)
+        pdf.multi_cell(w=190, h=7, text=txt, new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(1)
     return bytes(pdf.output())
 
 tabs = []
@@ -140,10 +154,10 @@ if "🔥 Drymill" in tabs:
         idx+=1
         st.subheader("Drymill - Kiln To Dry Stock")
         m1,m2,m3 = st.columns(3)
-        m1.metric("Kiln 1", "65°C - 38x114 - 2 days left")
+        m1.metric("Kiln 1", "65C - 38x114 - 2 days left")
         m2.metric("Kiln 2", "Empty - Ready to load")
         m3.metric("Planed Today", "300 planks")
-        st.dataframe(pd.DataFrame([{"Kiln":"Kiln 1","Product":"38x114","Temp":"65°C","Days Left":2},{"Kiln":"Kiln 2","Product":"-","Temp":"-","Days Left":0}]), use_container_width=True)
+        st.dataframe(pd.DataFrame([{"Kiln":"Kiln 1","Product":"38x114","Temp":"65C","Days Left":2},{"Kiln":"Kiln 2","Product":"-","Temp":"-","Days Left":0}]), use_container_width=True)
         rows = ["Kiln 1: 65C - 38x114 - 2 days left", "Kiln 2: Empty", "Planed Today: 300 planks"]
         st.download_button("📄 Download Drymill Report PDF", data=make_pdf("Drymill Report", rows), file_name="drymill_report.pdf", mime="application/pdf", key="pdf_drymill")
 
@@ -161,7 +175,7 @@ if "📦 Products & Stock" in tabs:
                 price = c4.number_input("Price R", min_value=0, value=85)
                 if st.form_submit_button("Add Product"):
                     if name:
-                        st.session_state.products.append({"Product":name,"Timber":timber,"Stock":stock,"Price":price,"Status":"✅ In Stock" if stock>0 else "❌ Out"})
+                        st.session_state.products.append({"Product":name,"Timber":timber,"Stock":stock,"Price":price,"Status":"In Stock" if stock>0 else "Out"})
                         st.success(f"Added {name}!")
                         st.rerun()
         rows = [f"{p['Product']} - Stock: {p['Stock']} - Price R{p['Price']} - {p['Status']}" for p in st.session_state.products]
@@ -256,7 +270,7 @@ if "🏭 Production & Scheduling" in tabs:
                 else:
                     st.error("Please fill Worker, Task and Description!")
         st.markdown("### 🖨️ Print / Download Schedule")
-        st.write("Click below to download the schedule as PDF - you can print it and stick it on the wall for workers to see!")
+        st.write("Click below to download the schedule as PDF - you can print it and stick it on the wall!")
         rows_sched = [f"Worker: {x['Worker']} | Shift: {x['Shift']} | Machine: {x['Machine']} | Task: {x['Task']} | Description: {x['Description']}" for x in st.session_state.schedule]
         st.download_button("📄 Download / Print Production Schedule PDF", data=make_pdf("Production Schedule - Worker Scheduling", rows_sched), file_name="production_schedule.pdf", mime="application/pdf", key="pdf_schedule_production")
 
@@ -288,6 +302,6 @@ if "📝 Data Collection" in tabs:
         st.dataframe(pd.DataFrame(st.session_state.products), use_container_width=True)
         st.markdown("### 🖨️ Print / Download Data Report")
         rows_data = [f"Product: {x['Product']} | Counted Stock: {x['Counted Stock']} | Sales Today: {x['Sales Today']} | Description: {x['Description']}" for x in st.session_state.data_logs]
-        st.download_button("📄 Download / Print Data Collection PDF", data=make_pdf("Data Collection Report - Stock & Sales", rows_data), file_name="data_collection_report.pdf", mime="application/pdf", key="pdf_data_collection")
+        st.download_button("📄 Download / Print Data Collection PDF", data=make_pdf("Data Collection Report - Stock and Sales", rows_data), file_name="data_collection_report.pdf", mime="application/pdf", key="pdf_data_collection")
 
 st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money</p>", unsafe_allow_html=True)
