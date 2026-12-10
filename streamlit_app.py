@@ -21,7 +21,8 @@ USERS = {
     "assistant": {"pass": "assist123", "role": "Assistant Manager", "dept": "ASSISTANT"},
     "foreman": {"pass": "fore123", "role": "Foreman", "dept": "FOREMAN"},
     "maintenance": {"pass": "maint123", "role": "Maintenance Manager", "dept": "MAINTENANCE"},
-    "data": {"pass": "data123", "role": "Data Collector", "dept": "DATA"},
+    "yard": {"pass": "yard123", "role": "Log Yard Collector", "dept": "DATA"},
+    "data": {"pass": "data123", "role": "Log Yard Collector", "dept": "DATA"},
 }
 
 if "user" not in st.session_state:
@@ -40,7 +41,8 @@ if not st.session_state.user:
                 st.rerun()
             else:
                 st.error("Wrong username or password!")
-        st.info("millmanager / Mill@2026! | wetmill / wet123 | drymill / dry123 | assistant / assist123 | foreman / fore123 | maintenance / maint123 | data / data123")
+        # LOGIN DETAILS ARE NOW HIDDEN ON LOGIN PAGE FOR LIVE - ONLY ADMIN SEES THEM INSIDE
+        st.warning("Ask your Mill Manager for your username and password.")
     st.stop()
 
 user = st.session_state.user
@@ -80,17 +82,15 @@ if "schedule" not in st.session_state:
     ]
 if "data_logs" not in st.session_state:
     st.session_state.data_logs = [
-        {"Product": "38x114x3.6m", "Counted Stock": 1200, "Sales Today": 50, "Description": "Counted at back yard, Kiln 1 still wet"},
+        {"Product": "38x114x3.6m", "Counted Stock": 1200, "Sales Today": 50, "Description": "Counted at back yard, Kiln 1 still wet", "Collected By": "Log Yard Collector"},
     ]
 
 def can_see(allowed):
     return dept == "ALL" or dept in allowed
 
-# --- FIXED PDF - NO MORE CRASH ---
 def clean_text(t):
     s = str(t)
     s = s.replace("°", " deg ").replace("✅", "[OK]").replace("⚠️", "[!]").replace("❌", "[OUT]").replace("🟢", "[OK]").replace("🟡", "[!]").replace("🔴", "[BROKEN]")
-    # Keep only normal letters, numbers, punctuation - removes hidden bad chars
     s = re.sub(r'[^a-zA-Z0-9 \.,:;\/\-\_\(\)\[\]R@%]', ' ', s)
     s = re.sub(r'\s+', ' ', s)
     return s.strip()
@@ -109,13 +109,14 @@ def make_pdf(title, rows):
         txt = clean_text(r)
         if not txt:
             continue
-        # FIX: Reset X to left margin every time, fixed width 190 = NO "not enough space" error
         pdf.set_x(10)
         pdf.multi_cell(w=190, h=7, text=txt, new_x="LMARGIN", new_y="NEXT")
         pdf.ln(1)
     return bytes(pdf.output())
 
 tabs = []
+if can_see(["ALL"]):
+    tabs.append("👑 Admin - Logins")
 if can_see(["ALL","WETMILL","ASSISTANT","FOREMAN"]):
     tabs.append("🪵 Wetmill")
 if can_see(["ALL","DRYMILL","ASSISTANT"]):
@@ -131,10 +132,40 @@ if can_see(["ALL","FOREMAN"]):
 if can_see(["ALL","FOREMAN","ASSISTANT"]):
     tabs.append("🏭 Production & Scheduling")
 if can_see(["ALL","DATA"]):
-    tabs.append("📝 Data Collection")
+    tabs.append("📝 Log Yard Collection")
 
 selected = st.tabs(tabs)
 idx = 0
+
+# === ADMIN - LOGINS - MILL MANAGER ONLY ===
+if "👑 Admin - Logins" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("👑 Admin - All Login Details - FOR LIVE")
+        st.warning("DO NOT share this page with workers. Only Mill Manager sees this. Give each worker ONLY his own login.")
+        st.markdown("### 🔑 LIVE LOGIN DETAILS - Give to your team")
+        st.dataframe(pd.DataFrame([
+            {"Role": "Mill Manager", "Username": "millmanager", "Password": "Mill@2026!", "Sees": "EVERYTHING - All tabs + Admin"},
+            {"Role": "Wetmill Manager", "Username": "wetmill", "Password": "wet123", "Sees": "Wetmill + Production"},
+            {"Role": "Drymill Manager", "Username": "drymill", "Password": "dry123", "Sees": "Drymill + Products"},
+            {"Role": "Assistant Manager", "Username": "assistant", "Password": "assist123", "Sees": "Wetmill, Drymill, Products, Maintenance, Production"},
+            {"Role": "Foreman", "Username": "foreman", "Password": "fore123", "Sees": "Wetmill, Maintenance, Foreman Today, Production"},
+            {"Role": "Maintenance Manager", "Username": "maintenance", "Password": "maint123", "Sees": "Maintenance only"},
+            {"Role": "Log Yard Collector", "Username": "yard", "Password": "yard123", "Sees": "Products + Log Yard Collection"},
+            {"Role": "Log Yard Collector (backup)", "Username": "data", "Password": "data123", "Sees": "Products + Log Yard Collection"},
+        ]), use_container_width=True)
+        st.markdown("### 📋 Copy & Send To Workers - WhatsApp Message")
+        st.code("""MillPro SA - YOUR LOGIN - Do not share!
+Mill Manager: millmanager / Mill@2026!
+Wetmill: wetmill / wet123
+Drymill: drymill / dry123
+Assistant: assistant / assist123
+Foreman: foreman / fore123
+Maintenance: maintenance / maint123
+Log Yard Collector: yard / yard123
+""", language="text")
+        rows_admin = ["Mill Manager - millmanager - Mill@2026! - Sees Everything", "Wetmill Manager - wetmill - wet123", "Drymill Manager - drymill - dry123", "Assistant Manager - assistant - assist123", "Foreman - foreman - fore123", "Maintenance Manager - maintenance - maint123", "Log Yard Collector - yard - yard123", "Log Yard Collector backup - data - data123"]
+        st.download_button("📄 Download Login Details PDF", data=make_pdf("MillPro SA - Login Details - ADMIN ONLY", rows_admin), file_name="MillPro_Logins_ADMIN.pdf", mime="application/pdf", key="pdf_admin_logins")
 
 if "🪵 Wetmill" in tabs:
     with selected[idx]:
@@ -261,7 +292,7 @@ if "🏭 Production & Scheduling" in tabs:
             c3,c4 = st.columns(2)
             m = c3.selectbox("Machine *", ["Band Saw 1","Band Saw 2","Edger","Planer","Kiln 1","Forklift","Wetmill","Drymill"])
             t = c4.text_input("Task * e.g Cut 38x114")
-            desc = st.text_area("Description * e.g Cut Pine logs for Mkhuhlu Hardware order, must finish 200 planks before lunch", placeholder="Write full description here... Why is this worker doing this task? For which customer/order?")
+            desc = st.text_area("Description * e.g Cut Pine logs for Mkhuhlu Hardware order, must finish 200 planks before lunch", placeholder="Write full description here...")
             if st.form_submit_button("✅ Schedule Worker"):
                 if w and t and desc:
                     st.session_state.schedule.append({"Worker":w,"Shift":s,"Machine":m,"Task":t,"Description":desc})
@@ -270,38 +301,37 @@ if "🏭 Production & Scheduling" in tabs:
                 else:
                     st.error("Please fill Worker, Task and Description!")
         st.markdown("### 🖨️ Print / Download Schedule")
-        st.write("Click below to download the schedule as PDF - you can print it and stick it on the wall!")
         rows_sched = [f"Worker: {x['Worker']} | Shift: {x['Shift']} | Machine: {x['Machine']} | Task: {x['Task']} | Description: {x['Description']}" for x in st.session_state.schedule]
         st.download_button("📄 Download / Print Production Schedule PDF", data=make_pdf("Production Schedule - Worker Scheduling", rows_sched), file_name="production_schedule.pdf", mime="application/pdf", key="pdf_schedule_production")
 
-if "📝 Data Collection" in tabs:
+if "📝 Log Yard Collection" in tabs:
     with selected[idx]:
         idx+=1
-        st.subheader("📝 Data Collection - Stock & Sales Capture")
-        st.write("For the worker who walks around counting stock and sales. He must write DESCRIPTION so manager knows where he counted.")
-        st.markdown("### ➕ Collect Data - New Entry")
+        st.subheader("📝 Log Yard Collection - Stock & Sales Capture")
+        st.write("You are the LOG YARD COLLECTOR. You walk in the yard, count logs, count planks, count sales.")
+        st.markdown("### ➕ Collect Yard Data - New Entry")
         with st.form("collect_form"):
             c1,c2,c3 = st.columns(3)
             prod = c1.selectbox("Product Counted *", [p["Product"] for p in st.session_state.products])
             counted = c2.number_input("Counted Stock *", min_value=0, value=0)
             sales_today = c3.number_input("Sales Today Qty *", min_value=0, value=0)
             desc2 = st.text_area("Description * e.g Counted at back yard near Kiln 1, 20 planks were wet, 5 damaged", placeholder="Where did you count? What did you see? Any problem?")
-            if st.form_submit_button("💾 Save Data"):
+            if st.form_submit_button("💾 Save Yard Data"):
                 if desc2:
                     for p in st.session_state.products:
                         if p["Product"]==prod:
                             p["Stock"]=counted
-                    st.session_state.data_logs.append({"Product":prod,"Counted Stock":counted,"Sales Today":sales_today,"Description":desc2})
+                    st.session_state.data_logs.append({"Product":prod,"Counted Stock":counted,"Sales Today":sales_today,"Description":desc2,"Collected By":role})
                     st.success(f"Saved! {prod} stock updated to {counted}, sales {sales_today}")
                     st.rerun()
                 else:
                     st.error("Please write Description!")
-        st.markdown("### 📊 All Collected Data Logs")
+        st.markdown("### 📊 All Log Yard Logs - Who Collected What")
         st.dataframe(pd.DataFrame(st.session_state.data_logs), use_container_width=True)
         st.markdown("### 📦 Current Stock After Counting")
         st.dataframe(pd.DataFrame(st.session_state.products), use_container_width=True)
-        st.markdown("### 🖨️ Print / Download Data Report")
-        rows_data = [f"Product: {x['Product']} | Counted Stock: {x['Counted Stock']} | Sales Today: {x['Sales Today']} | Description: {x['Description']}" for x in st.session_state.data_logs]
-        st.download_button("📄 Download / Print Data Collection PDF", data=make_pdf("Data Collection Report - Stock and Sales", rows_data), file_name="data_collection_report.pdf", mime="application/pdf", key="pdf_data_collection")
+        st.markdown("### 🖨️ Print / Download Yard Report")
+        rows_data = [f"Product: {x['Product']} | Counted Stock: {x['Counted Stock']} | Sales Today: {x['Sales Today']} | Description: {x['Description']} | Collected By: {x.get('Collected By','Log Yard Collector')}" for x in st.session_state.data_logs]
+        st.download_button("📄 Download / Print Log Yard Report PDF", data=make_pdf("Log Yard Collection Report", rows_data), file_name="log_yard_report.pdf", mime="application/pdf", key="pdf_yard_collection")
 
 st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money</p>", unsafe_allow_html=True)
