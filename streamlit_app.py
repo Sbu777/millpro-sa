@@ -633,8 +633,134 @@ if "🛠️ Jobcards" in tabs:
                     if "DONE" in new_stat: curj["Done Date"]=str(date.today())
                     if SUPABASE_ON: db_update("mill_jobcards", curj["id"], {"status":new_stat,"title":jc_note,"done_date":curj["Done Date"]})
                     st.success("Jobcard Updated!"); st.rerun()
-            with cU2:
-                if st.button("🗑️ DELETE THIS JOBCARD", key="del_jc"): st.session_state.jobcards=[c for c in st.session_state.jobcards if c["id"]!=jid]; 
+                        with cU2:
+                if st.button("🗑️ DELETE THIS JOBCARD", key="del_jc"):
+                    st.session_state.jobcards=[c for c in st.session_state.jobcards if c["id"]!=jid]
+                    db_delete("mill_jobcards", jid)
+                    st.success("Deleted!"); st.rerun()
+        st.markdown("### 🖨️ Download ALL Jobcards")
+        st.download_button("📄 Download ALL Jobcards PDF", data=make_pdf("Jobcards ALL",[f"#{x['id']} | {x['Date']} | By: {x['Requested By']} | Machine: {x['Machine']} | Priority: {x['Priority']} | Title: {x['Title']} | Desc: {x['Description']} | Status: {x['Status']} | Assigned: {x['Assigned To']} | Done: {x.get('Done Date','')}" for x in st.session_state.jobcards]), file_name="jobcards_ALL.pdf", mime="application/pdf", key="pdf_jobcards")
+        st.download_button("📥 Download Jobcards CSV", data=pd.DataFrame(st.session_state.jobcards).to_csv(index=False).encode('utf-8'), file_name="jobcards_all.csv", mime="text/csv", key="csv_jobcards")
+
+if "👷 Foreman - Today" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("👷 Foreman - Today's Work - IN VOLUMES!")
+        total_target = round(sum(x.get('Target Vol m3',0) for x in st.session_state.schedule),2)
+        open_jc = len([c for c in st.session_state.jobcards if "OPEN" in c["Status"] or "PROGRESS" in c["Status"]])
+        kiln_in = len([k for k in st.session_state.kiln_logs if "In Kiln" in k["Status"] or "Drying" in k["Status"]])
+        m1,m2,m3,m4 = st.columns(4)
+        m1.metric("Target Today", f"{total_target} m3", "From Production")
+        m2.metric("Workers Scheduled", f"{len(st.session_state.schedule)} workers")
+        m3.metric("🚨 Open Jobcards", f"{open_jc} need attention")
+        m4.metric("🔥 In Kiln Now", f"{kiln_in} loads")
+        st.markdown("### 👷 Today's Schedule")
+        if len(st.session_state.schedule)>0:
+            st.dataframe(pd.DataFrame(st.session_state.schedule), use_container_width=True)
+        else:
+            st.info("No workers scheduled yet - Go to Production tab!")
+        st.markdown("### 🚨 Today's Jobcards")
+        if len(st.session_state.jobcards)>0:
+            st.dataframe(pd.DataFrame(st.session_state.jobcards), use_container_width=True)
+        else:
+            st.success("No jobcards - All good!")
+        st.markdown("### 🔥 Kiln Today")
+        if len(st.session_state.kiln_logs)>0:
+            st.dataframe(pd.DataFrame(st.session_state.kiln_logs), use_container_width=True)
+        else:
+            st.info("No kiln loads yet - Go to Drymill -> Kiln tab!")
+        st.info("Foreman - Machine broken? Go to Jobcards tab -> Create Jobcard!")
+        if st.button("✅ Report Day Done - Foreman"):
+            st.success(f"Day reported! Target {total_target} m3, {open_jc} jobcards open, {kiln_in} loads in kiln!")
+            st.balloons()
+        st.download_button("📄 Download Foreman Today PDF", data=make_pdf("Foreman Today",[f"Target: {total_target} m3 | Workers: {len(st.session_state.schedule)} | Open Jobcards: {open_jc} | In Kiln: {kiln_in}"]+[f"{x.get('Date','')} | {x['Worker']} | {x['Machine']} | {x['Task']} | {x.get('Target Vol m3',0)} m3" for x in st.session_state.schedule]), file_name="foreman_today.pdf", mime="application/pdf", key="pdf_foreman_today")
+
+if "🏭 Production" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("🏭 Production - Schedule Workers - Edit / Delete ALL!")
+        total_target2 = round(sum(x.get('Target Vol m3',0) for x in st.session_state.schedule),2)
+        m1,m2,m3 = st.columns(3)
+        m1.metric("Production Target", f"{total_target2} m3", f"{len(st.session_state.schedule)} workers")
+        m2.metric("Workers Scheduled", f"{len(st.session_state.schedule)}")
+        m3.metric("Open Jobcards", f"{len([c for c in st.session_state.jobcards if 'OPEN' in c['Status'] or 'PROGRESS' in c['Status']])}")
+        st.markdown("### 📊 ALL Production Schedule")
+        if len(st.session_state.schedule)>0:
+            st.dataframe(pd.DataFrame(st.session_state.schedule), use_container_width=True)
+        else:
+            st.info("No schedule yet - Add one below!")
+        st.markdown("### ➕ SCHEDULE WORKER - Type ANY Worker / ANY Size / ANY Machine!")
+        with st.form("sched_form"):
+            c1,c2 = st.columns(2)
+            with c1:
+                L("📅 DATE"); sched_date=st.date_input("", value=date.today(), label_visibility="collapsed", key="sched_date")
+            with c2:
+                L("👷 WORKER NAME - Type ANY!"); w=st.text_input("", label_visibility="collapsed", key="sched_worker", placeholder="e.g Sipho, John...")
+            c3,c4 = st.columns(2)
+            with c3:
+                L("⏰ SHIFT"); s=st.selectbox("", ["Morning 06:00-14:00","Afternoon 14:00-22:00","Night 22:00-06:00"], label_visibility="collapsed", key="sched_shift")
+            with c4:
+                L("🔧 MACHINE"); m=st.selectbox("", machine_options()+["Wetmill","Drymill","✏️ TYPE NEW MACHINE..."], label_visibility="collapsed", key="sched_mach")
+                if m=="✏️ TYPE NEW MACHINE...":
+                    m=st.text_input("", placeholder="Type ANY machine...", label_visibility="collapsed", key="sched_mach_new")
+            L("🛠️ TASK - Type ANY Task!"); t=st.text_input("", label_visibility="collapsed", key="sched_task", placeholder="e.g Cut 38x114, Load kiln...")
+            c5,c6 = st.columns(2)
+            with c5:
+                L("🔢 TARGET - Pieces?"); target_pieces=st.number_input("", min_value=0, value=400, label_visibility="collapsed", key="sched_pieces")
+            with c6:
+                target_prod=size_input("🪵 WHICH SIZE? - Type ANY Size!", "sched_prod", "38x114x3.6m")
+            target_vol=vol_total(target_prod, target_pieces)
+            st.info(f"Target = {target_pieces} pieces x {target_prod} = {target_vol:.2f} m3")
+            L("🗣️ DESCRIPTION"); desc=st.text_area("", label_visibility="collapsed", key="sched_desc", placeholder="e.g Cut Pine logs for Mkhuhlu...")
+            if st.form_submit_button("✅ SCHEDULE WORKER"):
+                if w and t and desc:
+                    st.session_state.schedule.append({"Date":str(sched_date),"Worker":w,"Shift":s,"Machine":m,"Task":t,"Target Vol m3":target_vol,"Description":desc})
+                    st.success(f"{w} scheduled - Target {target_vol:.2f} m3!"); st.balloons(); st.rerun()
+                else:
+                    st.error("Fill Worker, Task, Description!")
+        if len(st.session_state.schedule)>0:
+            edit_delete_block(st.session_state.schedule, "sched", [("👷 CORRECT Worker","Worker","text"),("🛠️ CORRECT Task","Task","text"),("🗣️ CORRECT Description","Description","text")])
+        st.download_button("📄 Download Production Schedule PDF", data=make_pdf("Production Schedule",[f"{x.get('Date','')} | {x['Worker']} | {x['Shift']} | {x['Machine']} | {x['Task']} | {x.get('Target Vol m3',0)} m3 | {x['Description']}" for x in st.session_state.schedule]), file_name="production_schedule.pdf", mime="application/pdf", key="pdf_sched")
+
+if "🪵 Log Yard - Diameter + Length ONLY" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("🪵 Log Yard - DIAMETER + LENGTH ONLY")
+        st.success("Yard Man! Your job is ONLY: Measure LENGTH + DIAMETER!")
+        with st.form("log_intake_form_yard"):
+            c1,c2 = st.columns(2)
+            with c1:
+                L("📅 DATE"); li_date=st.date_input("", value=date.today(), label_visibility="collapsed", key="li_date_yard")
+            with c2:
+                L("🚚 SUPPLIER - Type Any!"); li_supplier=st.text_input("", placeholder="Type ANY supplier...", label_visibility="collapsed", key="li_supplier_yard")
+            c3,c4 = st.columns(2)
+            with c3:
+                L("🌲 SPECIES - Type Any!"); li_species=st.text_input("", value="Pine", label_visibility="collapsed", key="li_species_yard")
+            with c4:
+                L("🔢 HOW MANY LOGS?"); li_nologs=st.number_input("", min_value=1, value=25, label_visibility="collapsed", key="li_nologs_yard")
+            c5,c6 = st.columns(2)
+            with c5:
+                L("📏 LENGTH (m) e.g 6.0"); li_length=st.number_input("", min_value=0.0, value=6.0, step=0.1, label_visibility="collapsed", key="li_length_yard")
+            with c6:
+                L("⭕ DIAMETER (cm) e.g 32"); li_diam=st.number_input("", min_value=0.0, value=32.0, step=1.0, label_visibility="collapsed", key="li_diam_yard")
+            vol_one=log_vol_m3(li_diam,li_length); vol_total_logs=round(vol_one*li_nologs,2)
+            st.success(f"📦 1 log = {vol_one} m3 | {li_nologs} logs = {vol_total_logs} m3 TOTAL!")
+            L("🗣️ DESCRIPTION"); li_desc=st.text_area("", label_visibility="collapsed", key="li_desc_yard", placeholder="e.g Truck arrived 08:00...")
+            if st.form_submit_button("✅ SAVE LOG INTAKE!"):
+                if li_desc and li_supplier:
+                    st.session_state.log_intake_logs.append({"Date":str(li_date),"Supplier":li_supplier,"Species":li_species,"No. Logs":li_nologs,"Length m":li_length,"Avg Diameter cm":li_diam,"Vol per Log m3":vol_one,"Total Vol m3":vol_total_logs,"Description":li_desc,"Collected By":role})
+                    db_insert("mill_log_intake", {"date":str(li_date),"supplier":li_supplier,"species":li_species,"no_logs":li_nologs,"length_m":li_length,"diameter_cm":li_diam,"vol_per_log":vol_one,"total_vol":vol_total_logs,"description":li_desc,"collected_by":role})
+                    st.success("Saved!"); st.balloons(); st.rerun()
+                else:
+                    st.error("Fill Supplier + Description!")
+        st.markdown("### 📊 ALL Log Intake")
+        st.dataframe(pd.DataFrame(st.session_state.log_intake_logs), use_container_width=True)
+        st.metric("TOTAL LOGS", f"{sum(x['Total Vol m3'] for x in st.session_state.log_intake_logs):.2f} m3", f"{sum(x['No. Logs'] for x in st.session_state.log_intake_logs)} logs")
+        if len(st.session_state.log_intake_logs)>0:
+            edit_delete_block(st.session_state.log_intake_logs, "logintake", [("📏 CORRECT Length (m)","Length m","number"),("⭕ CORRECT Diameter (cm)","Avg Diameter cm","number"),("🔢 CORRECT No. Logs","No. Logs","number"),("🗣️ CORRECT Description","Description","text")])
+        st.download_button("📄 Download Log Intake PDF", data=make_pdf("Log Intake ALL",[f"{x['Date']} | {x['Supplier']} | {x['No. Logs']} logs | {x['Length m']}m x {x['Avg Diameter cm']}cm | {x['Total Vol m3']} m3 | {x['Description']}" for x in st.session_state.log_intake_logs]), file_name="log_intake_ALL.pdf", mime="application/pdf", key="pdf_log_intake_yard")
+
+st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Secure + Supabase mill_ tables + Jobcards + Kiln!</p>", unsafe_allow_html=True)
                 # supabase delete
                 # (handled locally)
                 # try: 
