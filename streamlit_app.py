@@ -1,148 +1,217 @@
-# MillPro SA - FULL Streamlit Version
-# Founder: Sbusiso Malambe - BSc Wood Science - eManzana
-# Grades: XXXX < S5 < S7 < S10 < S12
-# Run: pip install -r requirements.txt -> streamlit run streamlit_app.py
-
 import streamlit as st
 import pandas as pd
-import math, datetime
 
-st.set_page_config(page_title="MillPro SA - FULL", layout="wide")
-st.title("🌲 MillPro SA - FULL CONGLOMERATE")
-st.caption("Sbusiso Malambe | BSc Wood Science | eManzana | Grades XXXX < S5 < S7 < S10 < S12 | SANS 1783")
+st.set_page_config(page_title="MillPro SA - From Log To Money", layout="wide")
 
-# Simple login for presentation - security to change later
-if "logged" not in st.session_state: st.session_state.logged = False
-if not st.session_state.logged:
-    u = st.text_input("Username")
-    p = st.text_input("Password", type="password")
-    if st.button("Login"):
-        if u=="sbusiso" and p=="millpro123":
-            st.session_state.logged=True; st.rerun()
-        else: st.error("Try sbusiso / millpro123")
+# --- BROWN WOOD THEME ---
+st.markdown("""
+<style>
+.stApp { background-color: #3E2723; }
+h1,h2,h3 { color: #FFD54F !important; }
+div[data-testid="stMetric"] { background-color: #FFF8E1; border-radius: 10px; padding: 10px; }
+div[data-testid="stExpander"] { background-color: #FFF8E1; border-radius: 10px; }
+.stButton>button { background-color: #8D6E63; color: white; border-radius: 10px; font-weight: bold; }
+</style>
+""", unsafe_allow_html=True)
+
+# --- USERS + DEPARTMENTS + SECURITY ---
+USERS = {
+    "millmanager": {"pass": "Mill@2026!", "role": "Mill Manager", "dept": "ALL"},
+    "wetmill": {"pass": "wet123", "role": "Wetmill Manager", "dept": "WETMILL"},
+    "drymill": {"pass": "dry123", "role": "Drymill Manager", "dept": "DRYMILL"},
+    "assistant": {"pass": "assist123", "role": "Assistant Manager", "dept": "ASSISTANT"},
+    "foreman": {"pass": "fore123", "role": "Foreman", "dept": "FOREMAN"},
+}
+
+if "user" not in st.session_state:
+    st.session_state.user = None
+
+# --- LOGIN PAGE ---
+if not st.session_state.user:
+    st.markdown("<h1 style='text-align:center'>🪵 MillPro SA</h1>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align:center;color:white'>From Log To Money - Know Your Mill</p>", unsafe_allow_html=True)
+    col1, col2, col3 = st.columns([1,2,1])
+    with col2:
+        u = st.text_input("Username")
+        p = st.text_input("Password", type="password")
+        if st.button("LOGIN", use_container_width=True):
+            if u in USERS and USERS[u]["pass"] == p:
+                st.session_state.user = u
+                st.rerun()
+            else:
+                st.error("Wrong username or password!")
+        st.info("Test: millmanager / Mill@2026! | wetmill / wet123 | drymill / dry123 | assistant / assist123 | foreman / fore123")
     st.stop()
 
-# Init data in session - for testing with real data
-for k in ["logs","stock","sales","kiln","wetmill","stacking","recovery","drymill","despatch"]:
-    if k not in st.session_state: st.session_state[k]=[]
+user = st.session_state.user
+role = USERS[user]["role"]
+dept = USERS[user]["dept"]
 
-menu = st.sidebar.selectbox("Choose Module", ["🏠 Command Centre","🪵 Logyard","🪚 Wetmill","📦 Stacking","🔥 Kiln","♻️ Recovery","✨ Drymill","📊 Stock XXXX/S5/S7/S10","💰 Sales","🚚 Despatch","💬 WhatsApp","📄 Report"])
-st.sidebar.info("FULL Version - Done Once\nSecurity to be changed later\nPrivate GitHub")
+# --- TOP BAR ---
+c1, c2 = st.columns([4,1])
+with c1:
+    st.markdown(f"### 🪵 MillPro SA | {role} - {user}")
+with c2:
+    if st.button("Logout"):
+        st.session_state.user = None
+        st.rerun()
 
-GRADES = ["XXXX","S5","S7","S10","S12","Utility"]
-SIZES = ["38x76","38x114","38x152","50x76","50x152"]
+# --- DATA IN SESSION ---
+if "products" not in st.session_state:
+    st.session_state.products = [
+        {"Product": "38x114x3.6m", "Timber": "Pine", "Stock": 1200, "Price": 85, "Status": "✅ In Stock"},
+        {"Product": "50x76x3.6m", "Timber": "Pine", "Stock": 800, "Price": 65, "Status": "✅ In Stock"},
+        {"Product": "76x76x3.0m", "Timber": "Gum", "Stock": 150, "Price": 120, "Status": "⚠️ Low"},
+        {"Product": "38x114x6.0m", "Timber": "Pine", "Stock": 0, "Price": 145, "Status": "❌ Out"},
+    ]
+if "machines" not in st.session_state:
+    st.session_state.machines = [
+        {"Machine": "Band Saw 1", "Status": "🟢 Good", "Last Service": "5 days ago", "Next Due": "25 days", "Cost": 850},
+        {"Machine": "Band Saw 2", "Status": "🟡 Blade Dull", "Last Service": "12 days ago", "Next Due": "2 days", "Cost": 850},
+        {"Machine": "Edger", "Status": "🟢 Good", "Last Service": "3 days ago", "Next Due": "27 days", "Cost": 400},
+        {"Machine": "Planer", "Status": "🔴 Broken", "Last Service": "20 days ago", "Next Due": "OVERDUE", "Cost": 2400},
+        {"Machine": "Kiln 1", "Status": "🟢 Drying", "Last Service": "10 days ago", "Next Due": "20 days", "Cost": 0},
+        {"Machine": "Forklift", "Status": "🟢 Good", "Last Service": "7 days ago", "Next Due": "23 days", "Cost": 1200},
+    ]
 
-if menu=="🏠 Command Centre":
-    st.header("🏭 Command Centre - Whole Mill")
-    c1,c2,c3,c4 = st.columns(4)
-    total_vol = sum([x["volume"] for x in st.session_state.logs]) if st.session_state.logs else 0
-    total_stock = sum([x["qty"] for x in st.session_state.stock]) if st.session_state.stock else 0
-    total_sales = sum([x["total"] for x in st.session_state.sales]) if st.session_state.sales else 0
-    c1.metric("Logs", len(st.session_state.logs)); c2.metric("Volume m³", f"{total_vol:.2f}")
-    c3.metric("Stock Boards", total_stock); c4.metric("Sales R", f"{total_sales:.0f}")
-    st.subheader("Stock By Grade")
-    if st.session_state.stock:
-        df=pd.DataFrame(st.session_state.stock); st.dataframe(df.groupby("grade")["qty"].sum())
-        st.info("XXXX = Pallets/Crates (Lowest) | S5 = Battens | S7 = Roof Trusses (MONEY) | S10 = Heavy Beams | S12 = Extra Heavy")
-    else: st.warning("No stock yet - Go to Stock and add XXXX / S7")
-    st.success("Flow: Logyard ➜ Wetmill ➜ Stacking ➜ Kiln ➜ Recovery ➜ Drymill ➜ Despatch ➜ Sales")
+def can_see(allowed):
+    return dept == "ALL" or dept in allowed
 
-elif menu=="🪵 Logyard":
-    st.header("🪵 Logyard")
-    sp=st.selectbox("Species",["Pine","Kiaat","Meranti","Gum"])
-    L=st.number_input("Length (m)",value=4.2); D=st.number_input("Diameter (cm)",value=28)
-    sup=st.text_input("Truck / Supplier")
-    if st.button("Add Log"):
-        vol=round(math.pi*(D/200)**2*L,3)
-        st.session_state.logs.append({"species":sp,"length":L,"diam":D,"volume":vol,"supplier":sup,"date":str(datetime.date.today())})
-        st.success(f"Added: {sp} {L}m x {D}cm = {vol} m³ (Python: π×r²×L)")
-    st.dataframe(pd.DataFrame(st.session_state.logs) if st.session_state.logs else pd.DataFrame())
+# --- TABS BY DEPARTMENT ---
+tabs = []
+if can_see(["ALL","WETMILL","ASSISTANT","FOREMAN"]):
+    tabs.append("🪵 Wetmill")
+if can_see(["ALL","DRYMILL","ASSISTANT"]):
+    tabs.append("🔥 Drymill")
+if can_see(["ALL","DRYMILL","ASSISTANT"]):
+    tabs.append("📦 Products & Stock")
+if can_see(["ALL"]):
+    tabs.append("💰 Sales & Customers")
+if can_see(["ALL","ASSISTANT","FOREMAN"]):
+    tabs.append("🔧 Maintenance")
+if can_see(["ALL","FOREMAN"]):
+    tabs.append("👷 Foreman - Today")
 
-elif menu=="🪚 Wetmill":
-    st.header("🪚 Wetmill")
-    boards=st.number_input("Boards Cut",value=312); rec=st.number_input("Recovery %",value=58)
-    blade=st.selectbox("Blade",["Blade Good","Blade Dull - Change!","Blade Broken"])
-    if st.button("Save Wetmill"):
-        st.session_state.wetmill.append({"boards":boards,"recovery":rec,"blade":blade}); st.success("Saved!")
-    st.dataframe(pd.DataFrame(st.session_state.wetmill) if st.session_state.wetmill else pd.DataFrame())
+selected = st.tabs(tabs)
+idx = 0
 
-elif menu=="📦 Stacking":
-    st.header("📦 Stacking")
-    packs=st.number_input("Packs",value=18); boards=st.number_input("Boards Stacked",value=1850)
-    sticker=st.selectbox("Sticker",["Sticker Spacing Correct ✅","Sticker WRONG ❌"])
-    if st.button("Save Stacking"):
-        st.session_state.stacking.append({"packs":packs,"boards":boards,"sticker":sticker}); st.success("Saved!")
-    st.dataframe(pd.DataFrame(st.session_state.stacking) if st.session_state.stacking else pd.DataFrame())
+# WETMILL
+if "🪵 Wetmill" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("Wetmill - Logs To Green Planks")
+        m1,m2,m3,m4 = st.columns(4)
+        m1.metric("Logs In Today", "45 Logs")
+        m2.metric("Logs Cut", "38 Logs")
+        m3.metric("Green Planks 38x114", "520")
+        m4.metric("Workers Present", "8 / 10")
+        st.write("**Today's Cutting Target:** Cut 100x 38x114 from Pine logs")
+        st.dataframe(pd.DataFrame([{"Log Batch":"SAB-001","Supplier":"Sabie Timber","Logs":25,"Species":"Pine"},{"Log Batch":"GRS-002","Supplier":"Graskop Logs","Logs":20,"Species":"Pine"}]), use_container_width=True)
 
-elif menu=="🔥 Kiln":
-    st.header("🔥 Kiln - Moisture Control")
-    st.info("Rule: Pine/S7/S10 must be 10-12%. XXXX can be 14-16% for pallets. If 14%+, DO NOT take out!")
-    kiln=st.selectbox("Kiln",["Kiln 1","Kiln 2","Kiln 3"]); temp=st.number_input("Temp °C",value=65); hum=st.number_input("Humidity %",value=45)
-    moist=st.number_input("Moisture %",value=12); target=st.number_input("Target %",value=10); days=st.number_input("Days Left",value=3)
-    if st.button("Add Kiln Reading"):
-        st.session_state.kiln.append({"kiln":kiln,"temp":temp,"hum":hum,"moisture":moist,"target":target,"days":days})
-        if moist<=target: st.success("✅ READY - Take Out!")
-        else: st.warning(f"⏳ {days} days left - DO NOT TAKE OUT, will warp!")
-    st.dataframe(pd.DataFrame(st.session_state.kiln) if st.session_state.kiln else pd.DataFrame())
+# DRYMILL
+if "🔥 Drymill" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("Drymill - Kiln To Dry Stock")
+        m1,m2,m3 = st.columns(3)
+        m1.metric("Kiln 1", "65°C - 38x114 - 2 days left")
+        m2.metric("Kiln 2", "Empty - Ready to load")
+        m3.metric("Planed Today", "300 planks")
+        st.dataframe(pd.DataFrame([{"Kiln":"Kiln 1","Product":"38x114","Temp":"65°C","Days Left":2},{"Kiln":"Kiln 2","Product":"-","Temp":"-","Days Left":0}]), use_container_width=True)
 
-elif menu=="♻️ Recovery":
-    st.header("♻️ Recovery Mill")
-    b=st.number_input("Boards Re-sawed",value=240); off=st.number_input("Offcuts Tons",value=1.2); rate=st.number_input("Recovery %",value=68); waste=st.number_input("Waste %",value=8)
-    if st.button("Save Recovery"):
-        st.session_state.recovery.append({"boards":b,"offcuts":off,"rate":rate,"waste":waste}); st.success("Saved!")
-    st.dataframe(pd.DataFrame(st.session_state.recovery) if st.session_state.recovery else pd.DataFrame())
+# PRODUCTS
+if "📦 Products & Stock" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("Products - Stock By Size (38x114 etc)")
+        st.dataframe(pd.DataFrame(st.session_state.products), use_container_width=True)
+        st.markdown("### ➕ Add Extra Product")
+        with st.form("add_prod"):
+            c1,c2,c3,c4 = st.columns(4)
+            name = c1.text_input("Size e.g 38x114x3.6m")
+            timber = c2.selectbox("Timber", ["Pine","Gum","Eucalyptus"])
+            stock = c3.number_input("Stock", min_value=0, value=0)
+            price = c4.number_input("Price R", min_value=0, value=85)
+            if st.form_submit_button("Add Product"):
+                if name:
+                    st.session_state.products.append({"Product":name,"Timber":timber,"Stock":stock,"Price":price,"Status":"✅ In Stock" if stock>0 else "❌ Out"})
+                    st.success(f"Added {name}!")
+                    st.rerun()
+        st.markdown("### ✏️ Edit Product Price / Stock")
+        prod_names = [p["Product"] for p in st.session_state.products]
+        sel = st.selectbox("Choose Product to Edit", prod_names)
+        p_obj = [p for p in st.session_state.products if p["Product"]==sel][0]
+        nc1,nc2 = st.columns(2)
+        new_price = nc1.number_input("New Price R", value=p_obj["Price"])
+        new_stock = nc2.number_input("New Stock", value=p_obj["Stock"])
+        if st.button("Save Edit"):
+            p_obj["Price"]=new_price; p_obj["Stock"]=new_stock
+            p_obj["Status"]="✅ In Stock" if new_stock>50 else ("⚠️ Low" if new_stock>0 else "❌ Out")
+            st.success(f"Updated {sel}!")
+            st.rerun()
 
-elif menu=="✨ Drymill":
-    st.header("✨ Drymill - Planer & Grading")
-    planed=st.number_input("Boards Planed",value=420); a=st.number_input("A Grade (S10)",value=180); b2=st.number_input("B Grade (S7)",value=210); c=st.number_input("C Grade (S5)",value=30); x=st.number_input("XXXX Grade (Pallets)",value=50)
-    if st.button("Save Drymill"):
-        st.session_state.drymill.append({"planed":planed,"A":a,"B":b2,"C":c,"XXXX":x}); st.success("Saved!")
-    st.dataframe(pd.DataFrame(st.session_state.drymill) if st.session_state.drymill else pd.DataFrame())
+# SALES - MILL MANAGER ONLY
+if "💰 Sales & Customers" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("Sales - Sell Same Product To Different Customers")
+        m1,m2,m3 = st.columns(3)
+        m1.metric("Sales Today", "R22,450")
+        m2.metric("Owing Total", "R17,000")
+        m3.metric("Best Seller", "38x114")
+        st.dataframe(pd.DataFrame([
+            {"Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Qty":200,"Price":85,"Total":17000,"Payment":"Credit - Owes"},
+            {"Customer":"Sabie Builders","Product":"38x114x3.6m","Qty":50,"Price":90,"Total":4500,"Payment":"Cash"},
+            {"Customer":"Walk-in","Product":"50x76x3.6m","Qty":10,"Price":95,"Total":950,"Payment":"Cash"},
+        ]), use_container_width=True)
+        st.markdown("### 🛒 New Sale")
+        with st.form("sale"):
+            c1,c2,c3 = st.columns(3)
+            cust = c1.selectbox("Customer", ["Mkhuhlu Hardware","Sabie Builders","Walk-in","Bushbuckridge Builder"])
+            prod = c2.selectbox("Product", [p["Product"] for p in st.session_state.products])
+            qty = c3.number_input("Qty", min_value=1, value=10)
+            pay = st.selectbox("Payment", ["Cash","Credit"])
+            if st.form_submit_button("Record Sale"):
+                # reduce stock
+                for p in st.session_state.products:
+                    if p["Product"]==prod:
+                        p["Stock"]-=qty
+                st.success(f"Sold {qty}x {prod} to {cust} - {pay}!")
+                st.rerun()
 
-elif menu=="📊 Stock XXXX/S5/S7/S10":
-    st.header("📊 Stock - SA Grades")
-    st.info("XXXX = Pallets/Crates - Cheapest R30-40 | S5 = Battens R55 | S7 = Roof Trusses R85 MONEY | S10 = Beams R120 | S12 = Extra Heavy")
-    g=st.selectbox("Grade",GRADES); s=st.selectbox("Size",SIZES); q=st.number_input("Qty",value=100); p=st.number_input("Price R",value=85); wd=st.selectbox("Wet/Dry",["Wet / Green","Dry - Ready"])
-    if st.button("Add To Stock"):
-        st.session_state.stock.append({"grade":g,"size":s,"qty":q,"price":p,"wetdry":wd}); st.success(f"Added {q} x {g} {s}")
-    if st.session_state.stock:
-        df=pd.DataFrame(st.session_state.stock); df["total"]=df["qty"]*df["price"]; st.dataframe(df)
-        s7=df[df["grade"]=="S7"]["qty"].sum(); xxxx=df[df["grade"]=="XXXX"]["qty"].sum()
-        if s7<50: st.error(f"⚠️ LOW: S7 only {s7}")
-        if xxxx<50: st.warning(f"⚠️ LOW: XXXX only {xxxx} - Pallet makers coming!")
-    else: st.warning("No stock yet")
+# MAINTENANCE
+if "🔧 Maintenance" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("Maintenance Dashboard")
+        m1,m2,m3 = st.columns(3)
+        m1.metric("Machines Good", "4 / 6")
+        m2.metric("Due Soon", "1 - Band Saw 2")
+        m3.metric("Broken", "1 - Planer")
+        m4 = st.columns(1)
+        st.dataframe(pd.DataFrame(st.session_state.machines), use_container_width=True)
+        st.markdown("### ➕ Log Maintenance")
+        with st.form("maint"):
+            c1,c2,c3 = st.columns(3)
+            mach = c1.selectbox("Machine", [m["Machine"] for m in st.session_state.machines])
+            what = c2.text_input("What was done? e.g Changed blade")
+            cost = c3.number_input("Cost R", min_value=0, value=850)
+            if st.form_submit_button("Save Maintenance"):
+                st.success(f"Logged: {mach} - {what} - R{cost}")
+                st.rerun()
 
-elif menu=="💰 Sales":
-    st.header("💰 Sales - Sell By Grade")
-    cust=st.text_input("Customer",value="Furniture Workshop"); g=st.selectbox("Grade",GRADES); s=st.selectbox("Size",SIZES); q=st.number_input("Qty",value=20); p=st.number_input("Price R",value=85)
-    if st.button("Sell - Stock Auto-Reduces"):
-        total=q*p; st.session_state.sales.append({"customer":cust,"grade":g,"size":s,"qty":q,"price":p,"total":total})
-        # Reduce stock
-        left=q
-        for it in st.session_state.stock:
-            if left<=0: break
-            if it["grade"]==g:
-                take=min(it["qty"],left); it["qty"]-=take; left-=take
-        st.session_state.stock=[x for x in st.session_state.stock if x["qty"]>0]
-        st.success(f"Sold {q} x {g} to {cust} = R{total}")
-    st.dataframe(pd.DataFrame(st.session_state.sales) if st.session_state.sales else pd.DataFrame())
+# FOREMAN
+if "👷 Foreman - Today" in tabs:
+    with selected[idx]:
+        idx+=1
+        st.subheader("Foreman - Today's Work")
+        m1,m2,m3 = st.columns(3)
+        m1.metric("Target Today", "400 planks 38x114")
+        m2.metric("Done So Far", "280 planks")
+        m3.metric("Workers", "12 Present / 2 Absent")
+        st.write("**Workers:** 12 present, 2 absent - Sipho, Thabo absent")
+        st.write("**Machines:** Band Saw 1 Working, Band Saw 2 Blade Dull, Planer Broken - Call Mechanic")
+        if st.button("✅ Report Day Done"):
+            st.success("Day reported to Mill Manager!")
 
-elif menu=="🚚 Despatch":
-    st.header("🚚 Despatch")
-    order=st.text_input("Order No",value="#104"); cust=st.text_input("Customer"); boards=st.number_input("Boards",value=850); g=st.selectbox("Grade",GRADES); truck=st.text_input("Truck Reg"); amt=st.number_input("Amount R",value=48500)
-    if st.button("Despatch Truck"):
-        st.session_state.despatch.append({"order":order,"customer":cust,"boards":boards,"grade":g,"truck":truck,"amount":amt}); st.success("Despatched!")
-    st.dataframe(pd.DataFrame(st.session_state.despatch) if st.session_state.despatch else pd.DataFrame())
-
-elif menu=="💬 WhatsApp":
-    st.header("💬 WhatsApp Summary")
-    total_sales=sum([x["total"] for x in st.session_state.sales]) if st.session_state.sales else 0
-    total_stock=sum([x["qty"] for x in st.session_state.stock]) if st.session_state.stock else 0
-    msg=f"MillPro SA Daily - eManzana Mill: Logs {len(st.session_state.logs)}, Stock {total_stock} boards (XXXX/S5/S7/S10), Sales R{total_sales:.0f}. Kiln check done. - Sbusiso Malambe"
-    st.code(msg); st.link_button("📲 Send On WhatsApp", f"https://wa.me/?text={msg}")
-
-elif menu=="📄 Report":
-    st.header("📄 Report For Bank / Owner")
-    if st.button("Download Report"):
-        total_sales=sum([x["total"] for x in st.session_state.sales]) if st.session_state.sales else 0
-        st.download_button("Download MillPro Report", data=f"MillPro SA Report - {datetime.date.today()}\nLogs {len(st.session_state.logs)}\nSales R{total_sales}\nGrades XXXX<S5<S7<S10<S12", file_name="MillPro_Report.txt")
+st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money</p>", unsafe_allow_html=True)
