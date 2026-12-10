@@ -607,7 +607,7 @@ if "🚚 Despatch - Trucks Out" in tabs:
                         st.success(f"DESPATCHED! {dsp_no} left! Stock reduced!"); st.balloons(); st.rerun()
                 else: st.error("Fill Customer + Truck + Driver!")
         if st.session_state.despatch_logs:
-            L("Which Despatch To Print / Edit?"); dsp_ix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_ix"); curd=st.session_state.despatch_logs[dsp_ix]; st.info(f"{curd['Despatch No']} - {curd['Customer']} - {curd['Pieces']} pieces on {curd['Truck Reg']} - {curd['Status']}")
+            L("Which Despatch To Print / Edit?"); dsp_ix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_pick_ix"); curd=st.session_state.despatch_logs[dsp_ix]
             st.download_button("📄 Download Despatch Note PDF",data=desp_pdf(curd),file_name=f"{curd['Despatch No']}.pdf",mime="application/pdf",key=f"pdf_dsp_{dsp_ix}")
             edit_del(st.session_state.despatch_logs,"dsp",[("🚚 CORRECT Truck Reg","Truck Reg","text"),("👨 CORRECT Driver","Driver","text"),("✅ CORRECT Status","Status","text")])
         st.download_button("📄 Download ALL Despatch PDF",data=pdf("Despatch ALL",[f"{x['Despatch No']} | {x['Date']} | {x['Customer']} | {x['Product']} | {x['Pieces']} = {x['Volume m3']} m3 | Truck {x['Truck Reg']} Driver {x['Driver']} | {x['Status']}" for x in st.session_state.despatch_logs]),file_name="despatch_ALL.pdf",mime="application/pdf",key="pdf_dsp_all")
