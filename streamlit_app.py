@@ -87,16 +87,20 @@ if "schedule" not in st.session_state:
 def can_see(allowed):
     return dept == "ALL" or dept in allowed
 
+def clean_text(t):
+    # Remove emojis - PDF hates them!
+    return str(t).encode('latin-1', 'ignore').decode('latin-1').replace('✅','[OK]').replace('⚠️','[!]').replace('❌','[OUT]').replace('🟢','[OK]').replace('🟡','[!]').replace('🔴','[BROKEN]')
+
 def make_pdf(title, rows):
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Arial", "B", 16)
-    pdf.cell(0, 10, f"MillPro SA - {title}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 10, clean_text(f"MillPro SA - {title}"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Arial", "", 11)
-    pdf.cell(0, 8, f"Generated for: {role} - {user}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 8, clean_text(f"Generated for: {role} - {user}"), new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 8, "", new_x="LMARGIN", new_y="NEXT")
     for r in rows:
-        pdf.cell(0, 8, str(r), new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 8, clean_text(r), new_x="LMARGIN", new_y="NEXT")
     return bytes(pdf.output())
 
 # --- TABS BY DEPARTMENT ---
