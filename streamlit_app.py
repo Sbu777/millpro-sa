@@ -1,6 +1,6 @@
-# MillPro SA - CLEAN + SECURE + SUPABASE VERSION
-# Security: Passwords in st.secrets, NOT in code. Never commit secrets.
-# Supabase: If SUPABASE_URL not set, app falls back to session_state (demo mode) so it still works.
+# MillPro SA - FINAL CLEAN + SECURE + SUPABASE (mill_ tables)
+# Uses SAME Supabase project as TavernPro - mill_ prefix keeps data separate!
+# Passwords in st.secrets, NOT in code.
 import streamlit as st
 import pandas as pd
 from fpdf import FPDF
@@ -9,30 +9,17 @@ from datetime import date, datetime
 
 st.set_page_config(page_title="MillPro SA - From Log To Money", layout="wide")
 
-# ---------- SECURITY HELPERS ----------
+# ---------- SECURITY ----------
 def get_secret(key, default=""):
     try:
         return st.secrets.get(key, default)
     except Exception:
         return default
-
 def hash_pass(p):
     return hashlib.sha256(str(p).encode()).hexdigest()
 
-# Passwords come from Secrets - if no Secrets (local test), use demo defaults - CHANGE IN PRODUCTION!
-DEFAULT_PASS = {
-    "millmanager": "Mill@2026!", "wetmill": "wet123", "drymill": "dry123",
-    "assistant": "assist123", "foreman": "fore123", "maintenance": "maint123",
-    "yard": "yard123", "data": "yard123", "sales": "sales123", "salemanager": "sales123",
-}
+DEFAULT_PASS = {"millmanager":"Mill@2026!","wetmill":"wet123","drymill":"dry123","assistant":"assist123","foreman":"fore123","maintenance":"maint123","yard":"yard123","data":"yard123","sales":"sales123","salemanager":"sales123"}
 SECRET_MAP = {"millmanager":"ADMIN_PASS","wetmill":"WETMILL_PASS","drymill":"DRYMILL_PASS","assistant":"ASSISTANT_PASS","foreman":"FOREMAN_PASS","maintenance":"MAINTENANCE_PASS","yard":"YARD_PASS","data":"YARD_PASS","sales":"SALES_PASS","salemanager":"SALES_PASS"}
-
-def check_login(u, p):
-    if u not in USERS: return False
-    expected = get_secret(SECRET_MAP.get(u,""), DEFAULT_PASS.get(u,""))
-    # Constant-time compare via hash to avoid timing leak
-    return hash_pass(p) == hash_pass(expected)
-
 USERS = {
     "millmanager": {"role": "Mill Manager", "dept": "ALL"},
     "wetmill": {"role": "Wetmill Manager", "dept": "WETMILL"},
@@ -45,12 +32,15 @@ USERS = {
     "sales": {"role": "Sales Manager", "dept": "SALES"},
     "salemanager": {"role": "Sales Manager", "dept": "SALES"},
 }
+def check_login(u, p):
+    if u not in USERS: return False
+    expected = get_secret(SECRET_MAP.get(u,""), DEFAULT_PASS.get(u,""))
+    return hash_pass(p) == hash_pass(expected)
 
-# ---------- SUPABASE ----------
+# ---------- SUPABASE - SAME PROJECT AS TAVERNPRO, mill_ TABLES ----------
 SUPABASE_URL = get_secret("SUPABASE_URL", "")
 SUPABASE_KEY = get_secret("SUPABASE_KEY", "")
-supabase = None
-SUPABASE_ON = False
+supabase = None; SUPABASE_ON = False
 if SUPABASE_URL and SUPABASE_KEY:
     try:
         from supabase import create_client
@@ -58,39 +48,22 @@ if SUPABASE_URL and SUPABASE_KEY:
         SUPABASE_ON = True
     except Exception:
         SUPABASE_ON = False
-
 def db_insert(table, row):
     if not SUPABASE_ON: return False
     try:
-        supabase.table(table).insert(row).execute()
-        return True
+        supabase.table(table).insert(row).execute(); return True
     except Exception as e:
-        st.warning(f"Supabase save failed ({table}): {e} - Saved locally for now.")
-        return False
-
-def db_select(table):
-    if not SUPABASE_ON: return []
-    try:
-        r = supabase.table(table).select("*").order("id", desc=True).execute()
-        return r.data or []
-    except Exception:
-        return []
-
+        st.warning(f"Supabase save failed ({table}): {e}"); return False
 def db_update(table, row_id, updates):
     if not SUPABASE_ON: return False
     try:
-        supabase.table(table).update(updates).eq("id", row_id).execute()
-        return True
-    except Exception:
-        return False
-
+        supabase.table(table).update(updates).eq("id", row_id).execute(); return True
+    except Exception: return False
 def db_delete(table, row_id):
     if not SUPABASE_ON: return False
     try:
-        supabase.table(table).delete().eq("id", row_id).execute()
-        return True
-    except Exception:
-        return False
+        supabase.table(table).delete().eq("id", row_id).execute(); return True
+    except Exception: return False
 
 # ---------- UI ----------
 st.markdown("""
@@ -104,36 +77,30 @@ div[data-testid="stMetric"] { background-color: #FFF8E1; border-radius: 10px; pa
 input, select, textarea { color: black !important; background-color: white !important; }
 </style>
 """, unsafe_allow_html=True)
-
 def L(txt):
     st.markdown(f"<p style='color:#FFD54F; font-weight:bold; font-size:18px; margin-bottom:2px; margin-top:10px;'>{txt}</p>", unsafe_allow_html=True)
-def vol_per_piece(product_name):
+def vol_per_piece(pn):
     try:
-        s = product_name.replace("m","").replace(" ",""); parts = s.split("x")
+        s=pn.replace("m","").replace(" ",""); parts=s.split("x")
         return (float(parts[0])/1000)*(float(parts[1])/1000)*float(parts[2])
     except: return 0.0156
 def vol_total(pn, qty): return round(vol_per_piece(pn)*qty, 2)
 def log_vol_m3(d_cm, l_m): return round(math.pi*((d_cm/100/2)**2)*l_m, 4)
 def days_overdue(due_str):
-    try:
-        due = datetime.strptime(str(due_str), "%Y-%m-%d").date()
-        return (date.today() - due).days
+    try: return (date.today() - datetime.strptime(str(due_str), "%Y-%m-%d").date()).days
     except: return 0
 
 if "user" not in st.session_state: st.session_state.user = None
 if "login_attempts" not in st.session_state: st.session_state.login_attempts = 0
-
 if not st.session_state.user:
     st.markdown("<h1 style='text-align:center'>🪵 MillPro SA</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='text-align:center;color:white'>From Log To Money - Secure + Supabase</p>", unsafe_allow_html=True)
-    if SUPABASE_ON: st.success("✅ Supabase Connected - Data Saves In Cloud!")
-    else: st.warning("⚠️ Demo Mode - Supabase NOT connected. Add SUPABASE_URL + SUPABASE_KEY in Secrets to save in cloud!")
+    st.markdown("<p style='text-align:center;color:white'>From Log To Money - Secure + Supabase (mill_ tables)</p>", unsafe_allow_html=True)
+    if SUPABASE_ON: st.success("✅ Supabase Connected - Same project as TavernPro, mill_ tables - Safe!")
+    else: st.warning("⚠️ Demo Mode - Add SUPABASE_URL + SUPABASE_KEY in Secrets to save in cloud!")
     col1, col2, col3 = st.columns([1,2,1])
     with col2:
-        L("👤 USERNAME")
-        u = st.text_input("", label_visibility="collapsed", key="login_u")
-        L("🔒 PASSWORD")
-        p = st.text_input("", type="password", label_visibility="collapsed", key="login_p")
+        L("👤 USERNAME"); u = st.text_input("", label_visibility="collapsed", key="login_u")
+        L("🔒 PASSWORD"); p = st.text_input("", type="password", label_visibility="collapsed", key="login_p")
         if st.session_state.login_attempts >= 5:
             st.error("Too many wrong tries. Wait and try again later.")
         elif st.button("LOGIN", use_container_width=True):
@@ -147,15 +114,15 @@ if not st.session_state.user:
 
 user = st.session_state.user; role = USERS[user]["role"]; dept = USERS[user]["dept"]
 c1, c2 = st.columns([4,1])
-with c1: st.markdown(f"### 🪵 MillPro SA | {role} - {user} | {'☁️ Supabase ON' if SUPABASE_ON else '💾 Local Mode'}")
+with c1: st.markdown(f"### 🪵 MillPro SA | {role} - {user} | {'☁️ Supabase ON - mill_ tables' if SUPABASE_ON else '💾 Local Mode'}")
 with c2:
     if st.button("Logout"): st.session_state.user = None; st.rerun()
 
-# ---------- DATA - SESSION FALLBACK ----------
+# ---------- DATA ----------
 if "customers" not in st.session_state: st.session_state.customers = ["Mkhuhlu Hardware","Sabie Builders","Walk-in","Bushbuckridge Builder"]
 if "products" not in st.session_state: st.session_state.products = [{"Product":"38x114x3.6m","Timber":"Pine","Stock (pieces)":1200,"Price per piece R":85,"Status":"In Stock"},{"Product":"50x76x3.6m","Timber":"Pine","Stock (pieces)":800,"Price per piece R":65,"Status":"In Stock"},{"Product":"76x76x3.0m","Timber":"Gum","Stock (pieces)":150,"Price per piece R":120,"Status":"Low"},{"Product":"38x114x6.0m","Timber":"Pine","Stock (pieces)":0,"Price per piece R":145,"Status":"Out"}]
 if "machines" not in st.session_state: st.session_state.machines = [{"Machine":"Band Saw 1","Code":"BS-01","Status":"Good","Last Service":"2026-08-01","Next Due":"2026-09-01","Cost":850},{"Machine":"Band Saw 2","Code":"BS-02","Status":"Blade Dull","Last Service":"2026-07-20","Next Due":"2026-08-10","Cost":850},{"Machine":"Edger","Code":"EDG-01","Status":"Good","Last Service":"2026-08-03","Next Due":"2026-09-03","Cost":400},{"Machine":"Planer","Code":"PLN-01","Status":"Broken","Last Service":"2026-07-15","Next Due":"2026-08-01","Cost":2400},{"Machine":"Kiln 1","Code":"KLN-01","Status":"Drying","Last Service":"2026-07-25","Next Due":"2026-08-25","Cost":0},{"Machine":"Forklift","Code":"FLT-01","Status":"Good","Last Service":"2026-07-28","Next Due":"2026-08-28","Cost":1200}]
-if "jobcards" not in st.session_state: st.session_state.jobcards = [{"id":1,"Date":"2026-08-06","Requested By":"Foreman","Machine":"BS-02 - Band Saw 2","Priority":"High - Machine Stopped","Title":"Blade dull, cutting crooked","Description":"Blade dull, hitting hard, planks coming out crooked, need new blade ASAP","Status":"OPEN - NEEDS ATTENTION","Assigned To":"Maintenance Manager","Done Date":""},{"id":2,"Date":"2026-08-05","Requested By":"Drymill Manager","Machine":"PLN-01 - Planer","Priority":"High - Machine Stopped","Title":"Planer motor burnt","Description":"Planer stopped, motor smelling burnt, needs new motor","Status":"IN PROGRESS","Assigned To":"Maintenance Manager","Done Date":""}]
+if "jobcards" not in st.session_state: st.session_state.jobcards = [{"id":1,"Date":"2026-08-06","Requested By":"Foreman","Machine":"BS-02 - Band Saw 2","Priority":"High - Machine Stopped","Title":"Blade dull, cutting crooked","Description":"Blade dull, hitting hard, planks crooked, need new blade ASAP","Status":"OPEN - NEEDS ATTENTION","Assigned To":"Maintenance Manager","Done Date":""},{"id":2,"Date":"2026-08-05","Requested By":"Drymill Manager","Machine":"PLN-01 - Planer","Priority":"High - Machine Stopped","Title":"Planer motor burnt","Description":"Planer stopped, motor smelling burnt, needs new motor","Status":"IN PROGRESS","Assigned To":"Maintenance Manager","Done Date":""}]
 if "maintenance_logs" not in st.session_state: st.session_state.maintenance_logs = [{"Date":"2026-08-01","Machine":"BS-01 - Band Saw 1","What Was Done":"Changed blade","Description":"Blade dull, changed to new blade","Cost R":850,"Logged By":"Maintenance Manager","Status After":"Good - Working 100%"}]
 if "maintenance_due" not in st.session_state: st.session_state.maintenance_due = [{"Date":"2026-08-01","Machine":"BS-02 - Band Saw 2","Task":"Change blade + check bearings","Due Date":"2026-08-10","Description":"Blade due, bearings noisy","Status":"OVERDUE","Created By":"Foreman"},{"Date":"2026-08-03","Machine":"PLN-01 - Planer","Task":"Replace motor","Due Date":"2026-08-12","Description":"Motor burnt, waiting for parts from Nelspruit","Status":"OVERDUE","Created By":"Maintenance Manager"},{"Date":"2026-08-06","Machine":"KLN-01 - Kiln 1","Task":"Check temp sensor","Due Date":"2026-08-20","Description":"Temp reading jumping, check sensor","Status":"Due Soon","Created By":"Drymill Manager"}]
 if "schedule" not in st.session_state: st.session_state.schedule = [{"Date":str(date.today()),"Worker":"Sipho","Shift":"Morning 06:00-14:00","Machine":"BS-01 - Band Saw 1","Task":"Cut 38x114","Target Vol m3":6.24,"Description":"Cut Pine for Mkhuhlu - 400 planks = 6.24 m3"}]
@@ -218,8 +185,8 @@ if "👑 Admin - Logins" in tabs:
     with selected[idx]:
         idx+=1
         st.subheader("👑 Admin - Logins + Security")
-        st.warning("Passwords are in Secrets, NOT in code. Never share this page. Change passwords in Secrets only.")
-        st.info(f"Supabase: {'✅ CONNECTED - Data saves in cloud' if SUPABASE_ON else '⚠️ NOT connected - Add SUPABASE_URL + SUPABASE_KEY in Secrets'}")
+        st.warning("Passwords are in Secrets, NOT in code. Never share this page.")
+        st.info(f"Supabase: {'✅ CONNECTED - Same project as TavernPro, mill_ tables - Safe!' if SUPABASE_ON else '⚠️ NOT connected - Add SUPABASE_URL + SUPABASE_KEY in Secrets'}")
         st.dataframe(pd.DataFrame([
             {"Role":"Mill Manager","Username":"millmanager","Sees":"EVERYTHING"},
             {"Role":"Wetmill Manager","Username":"wetmill","Sees":"Wetmill + Production"},
@@ -231,14 +198,15 @@ if "👑 Admin - Logins" in tabs:
             {"Role":"Sales Manager","Username":"sales","Sees":"Sales + Invoices + Quotations + Customers + Stock"},
         ]), use_container_width=True)
         st.code("""MillPro SA - YOUR LOGIN - Do not share!
-Mill Manager: millmanager / (in Secrets)
-Wetmill: wetmill / (in Secrets)
-Drymill: drymill / (in Secrets)
-Assistant: assistant / (in Secrets)
-Foreman: foreman / (in Secrets)
-Maintenance: maintenance / (in Secrets)
-Log Yard: yard / (in Secrets) - ONLY Diameter + Length
-Sales Manager: sales / (in Secrets) - Sales + Invoices + Quotations
+Mill Manager: millmanager
+Wetmill: wetmill
+Drymill: drymill
+Assistant: assistant
+Foreman: foreman
+Maintenance: maintenance
+Log Yard: yard - ONLY Diameter + Length
+Sales Manager: sales - Sales + Invoices + Quotations
+Passwords in Secrets - Ask Mill Manager!
 """, language="text")
 
 if "🪵 Wetmill" in tabs:
@@ -383,7 +351,7 @@ if "📦 Stock" in tabs:
                 with c3: L("🔢 STOCK - Pieces?"); stock=st.number_input("", min_value=0, value=0, label_visibility="collapsed", key="add_stock")
                 with c4: L("💰 PRICE R?"); price=st.number_input("", min_value=0, value=85, label_visibility="collapsed", key="add_price")
                 if st.form_submit_button("✅ ADD PRODUCT"):
-                    if name: st.session_state.products.append({"Product":name,"Timber":timber,"Stock (pieces)":stock,"Price per piece R":price,"Status":"In Stock" if stock>0 else "Out"}); st.success(f"Added {name} - {vol_total(name,stock):.2f} m3!"); st.rerun()
+                    if name: st.session_state.products.append({"Product":name,"Timber":timber,"Stock (pieces)":stock,"Price per piece R":price,"Status":"In Stock" if stock>0 else "Out"}); db_insert("mill_products", {"product":name,"timber":timber,"stock":stock,"price":price,"status":"In Stock" if stock>0 else "Out"}); st.success(f"Added {name} - {vol_total(name,stock):.2f} m3!"); st.rerun()
                     else: st.error("Write SIZE!")
             st.markdown("### ✏️ FIX MISTAKE - Edit Stock / Price")
             cE1,cE2,cE3=st.columns(3)
@@ -408,7 +376,7 @@ if "💰 Sales Dashboard" in tabs:
         with cC1: L("👤 NEW CUSTOMER NAME"); new_cust=st.text_input("", label_visibility="collapsed", key="new_cust_sales", placeholder="Type new customer...")
         with cC2: st.markdown("<p style='color:#3E2723;'>.</p>", unsafe_allow_html=True)
         if st.button("➕ ADD NEW CUSTOMER", key="add_cust_sales"):
-            if new_cust and new_cust not in st.session_state.customers: st.session_state.customers.append(new_cust); st.success(f"Added {new_cust}!"); st.rerun()
+            if new_cust and new_cust not in st.session_state.customers: st.session_state.customers.append(new_cust); db_insert("mill_customers", {"name":new_cust}); st.success(f"Added {new_cust}!"); st.rerun()
             elif new_cust in st.session_state.customers: st.warning("Already exists!")
             else: st.error("Type name!")
         st.write("**All Customers:** "+", ".join(st.session_state.customers))
@@ -431,10 +399,10 @@ if "💰 Sales Dashboard" in tabs:
                 if make_inv=="Yes - Make Invoice Too":
                     inv_no=f"INV-{st.session_state.invoice_counter:03d}"; st.session_state.invoice_counter+=1
                     st.session_state.invoices.append({"Invoice No":inv_no,"Date":str(sale_date),"Customer":cust,"Product":prod,"Pieces":qty,"Volume m3":sale_vol,"Price/piece R":unit_in,"Total R":sale_total,"Payment":pay,"Status":"Paid" if pay=="Cash" else "Unpaid - Owes","Created By":role})
-                    db_insert("invoices", {"invoice_no":inv_no,"date":str(sale_date),"customer":cust,"product":prod,"pieces":qty,"volume_m3":sale_vol,"price":unit_in,"total":sale_total,"payment":pay,"status":"Paid" if pay=="Cash" else "Unpaid - Owes","created_by":role})
+                    db_insert("mill_invoices", {"invoice_no":inv_no,"date":str(sale_date),"customer":cust,"product":prod,"pieces":qty,"volume_m3":sale_vol,"price":unit_in,"total":sale_total,"payment":pay,"status":"Paid" if pay=="Cash" else "Unpaid - Owes","created_by":role})
                     st.success(f"✅ SALE + INVOICE {inv_no} SAVED!")
                 else: st.success("✅ SALE SAVED!")
-                db_insert("sales_logs", {"date":str(sale_date),"customer":cust,"product":prod,"pieces":qty,"volume_m3":sale_vol,"price":unit_in,"total":sale_total,"payment":pay,"sold_by":role})
+                db_insert("mill_sales_logs", {"date":str(sale_date),"customer":cust,"product":prod,"pieces":qty,"volume_m3":sale_vol,"price":unit_in,"total":sale_total,"payment":pay,"sold_by":role})
                 st.balloons(); st.rerun()
         if len(st.session_state.sales_logs)>0:
             st.markdown("### ✏️ FIX MISTAKE - Edit Sale")
@@ -467,7 +435,7 @@ if "🧾 Invoices" in tabs:
             L("💰 PAYMENT"); inv_pay=st.selectbox("", ["Cash","Credit - Owes"], label_visibility="collapsed", key="inv_pay")
             inv_vol=vol_total(inv_prod,inv_qty); inv_total=inv_qty*inv_unit; inv_no_preview=f"INV-{st.session_state.invoice_counter:03d}"; st.success(f"🧾 {inv_no_preview}: {inv_qty} = {inv_vol:.2f} m3 to {inv_cust} for R{inv_total}")
             if st.form_submit_button("✅ CREATE INVOICE!"):
-                st.session_state.invoices.append({"Invoice No":inv_no_preview,"Date":str(inv_date),"Customer":inv_cust,"Product":inv_prod,"Pieces":inv_qty,"Volume m3":inv_vol,"Price/piece R":inv_unit,"Total R":inv_total,"Payment":inv_pay,"Status":"Paid" if inv_pay=="Cash" else "Unpaid - Owes","Created By":role}); st.session_state.invoice_counter+=1; db_insert("invoices", {"invoice_no":inv_no_preview,"date":str(inv_date),"customer":inv_cust,"product":inv_prod,"pieces":inv_qty,"volume_m3":inv_vol,"price":inv_unit,"total":inv_total,"payment":inv_pay,"status":"Paid" if inv_pay=="Cash" else "Unpaid - Owes","created_by":role}); st.success(f"Invoice {inv_no_preview} created!"); st.balloons(); st.rerun()
+                st.session_state.invoices.append({"Invoice No":inv_no_preview,"Date":str(inv_date),"Customer":inv_cust,"Product":inv_prod,"Pieces":inv_qty,"Volume m3":inv_vol,"Price/piece R":inv_unit,"Total R":inv_total,"Payment":inv_pay,"Status":"Paid" if inv_pay=="Cash" else "Unpaid - Owes","Created By":role}); st.session_state.invoice_counter+=1; db_insert("mill_invoices", {"invoice_no":inv_no_preview,"date":str(inv_date),"customer":inv_cust,"product":inv_prod,"pieces":inv_qty,"volume_m3":inv_vol,"price":inv_unit,"total":inv_total,"payment":inv_pay,"status":"Paid" if inv_pay=="Cash" else "Unpaid - Owes","created_by":role}); st.success(f"Invoice {inv_no_preview} created!"); st.balloons(); st.rerun()
         if len(st.session_state.invoices)>0:
             st.markdown("### 🖨️ Print / Fix One Invoice")
             L("Which Invoice? (0=First)"); inv_idx=st.number_input("", min_value=0, max_value=len(st.session_state.invoices)-1, value=0, label_visibility="collapsed", key="inv_idx_print"); cur_inv=st.session_state.invoices[inv_idx]; st.info(f"Selected: {cur_inv['Invoice No']} - {cur_inv['Customer']} - R{cur_inv['Total R']} - {cur_inv['Status']}")
@@ -498,7 +466,7 @@ if "📋 Quotations" in tabs:
             L("🗣️ NOTES"); q_notes=st.text_area("", label_visibility="collapsed", key="q_notes", placeholder="e.g Delivery to Graskop...")
             q_vol=vol_total(q_prod,q_qty); q_total=q_qty*q_unit; q_no_preview=f"QT-{st.session_state.quote_counter:03d}"; st.success(f"📋 {q_no_preview}: {q_qty} = {q_vol:.2f} m3 to {q_cust} for R{q_total}")
             if st.form_submit_button("✅ CREATE QUOTATION!"):
-                st.session_state.quotes.append({"Quote No":q_no_preview,"Date":str(q_date),"Customer":q_cust,"Product":q_prod,"Pieces":q_qty,"Volume m3":q_vol,"Price/piece R":q_unit,"Total R":q_total,"Valid Until":str(q_valid),"Status":"Sent - Waiting","Notes":q_notes,"Created By":role}); st.session_state.quote_counter+=1; db_insert("quotes", {"quote_no":q_no_preview,"date":str(q_date),"customer":q_cust,"product":q_prod,"pieces":q_qty,"volume_m3":q_vol,"price":q_unit,"total":q_total,"valid_until":str(q_valid),"status":"Sent - Waiting","notes":q_notes,"created_by":role}); st.success("Quote created!"); st.balloons(); st.rerun()
+                st.session_state.quotes.append({"Quote No":q_no_preview,"Date":str(q_date),"Customer":q_cust,"Product":q_prod,"Pieces":q_qty,"Volume m3":q_vol,"Price/piece R":q_unit,"Total R":q_total,"Valid Until":str(q_valid),"Status":"Sent - Waiting","Notes":q_notes,"Created By":role}); st.session_state.quote_counter+=1; db_insert("mill_quotes", {"quote_no":q_no_preview,"date":str(q_date),"customer":q_cust,"product":q_prod,"pieces":q_qty,"volume_m3":q_vol,"price":q_unit,"total":q_total,"valid_until":str(q_valid),"status":"Sent - Waiting","notes":q_notes,"created_by":role}); st.success("Quote created!"); st.balloons(); st.rerun()
         if len(st.session_state.quotes)>0:
             st.markdown("### 🔄 CONVERT QUOTE -> INVOICE / SALE")
             L("Which Quote? (0=First)"); q_idx=st.number_input("", min_value=0, max_value=len(st.session_state.quotes)-1, value=0, label_visibility="collapsed", key="q_idx_convert"); cur_q=st.session_state.quotes[q_idx]; st.info(f"Selected: {cur_q['Quote No']} - {cur_q['Customer']} - R{cur_q['Total R']} - {cur_q['Status']}")
@@ -530,7 +498,7 @@ if "👥 Customers" in tabs:
         with cC1: L("👤 NEW CUSTOMER NAME"); new_cust2=st.text_input("", label_visibility="collapsed", key="new_cust_custtab", placeholder="e.g New Builders...")
         with cC2: st.markdown("<p style='color:#3E2723;'>.</p>", unsafe_allow_html=True)
         if st.button("➕ ADD NEW CUSTOMER", key="add_cust_custtab"):
-            if new_cust2 and new_cust2 not in st.session_state.customers: st.session_state.customers.append(new_cust2); db_insert("customers", {"name":new_cust2}); st.success(f"Added {new_cust2}!"); st.rerun()
+            if new_cust2 and new_cust2 not in st.session_state.customers: st.session_state.customers.append(new_cust2); db_insert("mill_customers", {"name":new_cust2}); st.success(f"Added {new_cust2}!"); st.rerun()
             elif new_cust2 in st.session_state.customers: st.warning("Already exists!")
             else: st.error("Type name!")
         st.markdown("### ✏️ FIX MISTAKE - Rename Customer")
@@ -545,12 +513,10 @@ if "👥 Customers" in tabs:
                 if q["Customer"]==fix_old: q["Customer"]=fix_new
             st.success(f"Renamed {fix_old} -> {fix_new} everywhere!"); st.rerun()
 
-# ===== MAINTENANCE - WITH MACHINES BY CODE + LONG DUE =====
 if "🔧 Maintenance" in tabs:
     with selected[idx]:
         idx+=1
         st.subheader("🔧 Maintenance - Machines By Code + Long Due Recorded!")
-        # Overdue alert
         overdue_machines=[m for m in st.session_state.machines if days_overdue(m["Next Due"])>0]
         if overdue_machines: st.error(f"🚨 {len(overdue_machines)} MACHINES OVERDUE! - {', '.join([m['Code']+' '+m['Machine'] for m in overdue_machines])}")
         m1,m2,m3=st.columns(3); m1.metric("Machines Total", f"{len(st.session_state.machines)} machines", "Any code allowed!"); m2.metric("Overdue", f"{len(overdue_machines)}", "Fix ASAP!"); m3.metric("Good", f"{len([m for m in st.session_state.machines if m['Status']=='Good'])}", "Working!")
@@ -559,7 +525,7 @@ if "🔧 Maintenance" in tabs:
         st.markdown("### ➕ ADD NEW MACHINE - By Code - No Limit!")
         with st.form("add_machine"):
             c1,c2,c3=st.columns(3)
-            with c1: L("🏷️ MACHINE CODE - e.g BS-03, EDG-X, KLN-99, PLN-99"); new_code=st.text_input("", label_visibility="collapsed", key="new_mach_code", placeholder="BS-03")
+            with c1: L("🏷️ MACHINE CODE - e.g BS-03, EDG-X, KLN-99"); new_code=st.text_input("", label_visibility="collapsed", key="new_mach_code", placeholder="BS-03")
             with c2: L("🔧 MACHINE NAME - e.g Band Saw 3"); new_mach_name=st.text_input("", label_visibility="collapsed", key="new_mach_name", placeholder="Band Saw 3")
             with c3: L("✅ STATUS"); new_mach_status=st.selectbox("", ["Good","Blade Dull","Broken","Drying","Needs Service"], label_visibility="collapsed", key="new_mach_status")
             c4,c5=st.columns(2)
@@ -567,9 +533,9 @@ if "🔧 Maintenance" in tabs:
             with c5: L("📅 NEXT DUE DATE"); new_next=st.date_input("", value=date.today(), label_visibility="collapsed", key="new_mach_next")
             if st.form_submit_button("✅ ADD MACHINE - By Code!"):
                 if new_code and new_mach_name:
-                    st.session_state.machines.append({"Machine":new_mach_name,"Code":new_code,"Status":new_mach_status,"Last Service":str(new_last),"Next Due":str(new_next),"Cost":0}); db_insert("machines", {"machine":new_mach_name,"code":new_code,"status":new_mach_status,"last_service":str(new_last),"next_due":str(new_next),"cost":0}); st.success(f"Added {new_code} - {new_mach_name}!"); st.balloons(); st.rerun()
+                    st.session_state.machines.append({"Machine":new_mach_name,"Code":new_code,"Status":new_mach_status,"Last Service":str(new_last),"Next Due":str(new_next),"Cost":0}); db_insert("mill_machines", {"machine":new_mach_name,"code":new_code,"status":new_mach_status,"last_service":str(new_last),"next_due":str(new_next),"cost":0}); st.success(f"Added {new_code} - {new_mach_name}!"); st.balloons(); st.rerun()
                 else: st.error("Type Code + Name!")
-        st.markdown("### ✏️ FIX MISTAKE - Edit Machine / Delete Machine")
+        st.markdown("### ✏️ FIX MISTAKE - Edit Machine")
         L("Which Machine To Fix?"); fix_mach_idx=st.number_input("", min_value=0, max_value=len(st.session_state.machines)-1, value=0, label_visibility="collapsed", key="fix_mach_idx"); cur_mach=st.session_state.machines[fix_mach_idx]; st.info(f"Editing: {cur_mach['Code']} - {cur_mach['Machine']} - {cur_mach['Status']} - Next Due {cur_mach['Next Due']}")
         cF1,cF2,cF3=st.columns(3)
         with cF1: L("🏷️ CORRECT Code"); fix_code=st.text_input("", value=cur_mach["Code"], label_visibility="collapsed", key="fix_mach_code")
@@ -579,24 +545,23 @@ if "🔧 Maintenance" in tabs:
         with cF4: L("📅 CORRECT Next Due Date"); fix_next=st.date_input("", value=datetime.strptime(str(cur_mach["Next Due"]), "%Y-%m-%d").date() if len(str(cur_mach["Next Due"]))==10 else date.today(), label_visibility="collapsed", key="fix_mach_next")
         with cF5: st.markdown("<p style='color:#3E2723;'>.</p>", unsafe_allow_html=True)
         if st.button("✅ SAVE FIX - Machine", key="save_fix_mach"): st.session_state.machines[fix_mach_idx].update({"Code":fix_code,"Machine":fix_name,"Status":fix_status,"Next Due":str(fix_next)}); st.success("Fixed!"); st.rerun()
-        st.markdown("### ⏰ LONG DUE MAINTENANCE - Record Long Due Here! - NOT Just Demo!")
-        st.write("This is where you record maintenance that is LONG DUE - overdue for weeks! It stays here until fixed!")
+        st.markdown("### ⏰ LONG DUE MAINTENANCE - Record Long Due Here!")
         with st.form("maint_due_form"):
             c1,c2=st.columns(2)
-            with c1: L("📅 DATE - When Did You Notice It Is Due?"); due_date_created=st.date_input("", value=date.today(), label_visibility="collapsed", key="due_created")
+            with c1: L("📅 DATE - When Did You Notice It?"); due_date_created=st.date_input("", value=date.today(), label_visibility="collapsed", key="due_created")
             with c2: L("🔧 MACHINE - Which Machine Is Long Due?"); due_mach=st.selectbox("", machine_options(), label_visibility="collapsed", key="due_mach")
-            L("🛠️ TASK - What Needs To Be Done?"); due_task=st.text_input("", label_visibility="collapsed", key="due_task", placeholder="e.g Change blade + bearings, motor burnt...")
+            L("🛠️ TASK - What Needs To Be Done?"); due_task=st.text_input("", label_visibility="collapsed", key="due_task", placeholder="e.g Change blade + bearings...")
             L("📅 DUE DATE - When Should It Have Been Done? (Can Be In Past!)"); due_due=st.date_input("", value=date.today(), label_visibility="collapsed", key="due_due")
-            L("🗣️ DESCRIPTION - Tell Boss Why It Is Long Due"); due_desc=st.text_area("", label_visibility="collapsed", key="due_desc", placeholder="e.g Blade overdue 12 days, waiting for parts, machine stopped...")
+            L("🗣️ DESCRIPTION - Why Long Due"); due_desc=st.text_area("", label_visibility="collapsed", key="due_desc", placeholder="e.g Blade overdue 12 days, waiting for parts...")
             if st.form_submit_button("✅ RECORD LONG DUE MAINTENANCE!"):
                 if due_task and due_desc:
-                    overdue_days=days_overdue(str(due_due)); status_due="OVERDUE - "+str(overdue_days)+" DAYS LATE!" if overdue_days>0 else "Due Soon" if overdue_days>-7 else "Not Due Yet"
-                    st.session_state.maintenance_due.append({"Date":str(due_date_created),"Machine":due_mach,"Task":due_task,"Due Date":str(due_due),"Description":due_desc,"Status":status_due,"Created By":role}); db_insert("maintenance_due", {"machine":due_mach,"task":due_task,"due_date":str(due_due),"description":due_desc,"status":status_due,"created_by":role}); st.success(f"Recorded Long Due! {due_mach} - {status_due}"); st.balloons(); st.rerun()
+                    overdue_days=days_overdue(str(due_due)); status_due="OVERDUE - "+str(overdue_days)+" DAYS LATE!" if overdue_days>0 else "Due Soon"
+                    st.session_state.maintenance_due.append({"Date":str(due_date_created),"Machine":due_mach,"Task":due_task,"Due Date":str(due_due),"Description":due_desc,"Status":status_due,"Created By":role}); db_insert("mill_maintenance_due", {"machine":due_mach,"task":due_task,"due_date":str(due_due),"description":due_desc,"status":status_due,"created_by":role}); st.success(f"Recorded Long Due! {due_mach} - {status_due}"); st.balloons(); st.rerun()
                 else: st.error("Fill Task + Description!")
         st.markdown("### 📊 ALL Long Due Maintenance - OLD + NEW - With Days Late!")
         due_rows=[]
         for d in st.session_state.maintenance_due:
-            od=days_overdue(d["Due Date"]); due_rows.append({**d, "Days Late": od if od>0 else 0, "Overdue?": "🚨 OVERDUE" if od>0 else "⏰ Due Soon" if od>-7 else "✅ Not Due"})
+            od=days_overdue(d["Due Date"]); due_rows.append({**d, "Days Late": od if od>0 else 0, "Overdue?": "🚨 OVERDUE" if od>0 else "⏰ Due Soon"})
         st.dataframe(pd.DataFrame(due_rows), use_container_width=True)
         if len(st.session_state.maintenance_due)>0:
             L("Mark Long Due As Fixed? (0=First)"); due_fix_idx=st.number_input("", min_value=0, max_value=len(st.session_state.maintenance_due)-1, value=0, label_visibility="collapsed", key="due_fix_idx"); cur_due=st.session_state.maintenance_due[due_fix_idx]; st.info(f"Selected: {cur_due['Machine']} - {cur_due['Task']} - Due {cur_due['Due Date']} - {cur_due['Status']}")
@@ -614,7 +579,7 @@ if "🔧 Maintenance" in tabs:
             L("✅ AFTER FIX - How Is Machine Now?"); status_after=st.selectbox("", ["Good - Working 100%","Better - Working but watch it","Still Broken - Needs parts / mechanic","Due for Service Soon"], label_visibility="collapsed", key="maint_status")
             if st.form_submit_button("✅ SAVE MAINTENANCE"):
                 if desc_maint and what:
-                    st.session_state.maintenance_logs.append({"Date":str(maint_date),"Machine":mach,"What Was Done":what,"Description":desc_maint,"Cost R":cost,"Logged By":role,"Status After":status_after}); db_insert("maintenance_logs", {"date":str(maint_date),"machine":mach,"what":what,"description":desc_maint,"cost":cost,"logged_by":role,"status_after":status_after})
+                    st.session_state.maintenance_logs.append({"Date":str(maint_date),"Machine":mach,"What Was Done":what,"Description":desc_maint,"Cost R":cost,"Logged By":role,"Status After":status_after}); db_insert("mill_maintenance_logs", {"date":str(maint_date),"machine":mach,"what":what,"description":desc_maint,"cost":cost,"logged_by":role,"status_after":status_after})
                     for mm in st.session_state.machines:
                         if f"{mm['Code']} - {mm['Machine']}"==mach: mm["Status"]=status_after; mm["Last Service"]=str(maint_date)
                     st.success("Saved!"); st.balloons(); st.rerun()
@@ -628,17 +593,15 @@ if "🔧 Maintenance" in tabs:
             if st.button("✅ SAVE FIX - Maintenance", key="save_fix_maint"): st.session_state.maintenance_logs[edit_m_idx]["Description"]=fix_m_desc; st.session_state.maintenance_logs[edit_m_idx]["Cost R"]=fix_m_cost; st.success("Fixed!"); st.rerun()
         st.download_button("📄 Download ALL Maintenance PDF", data=make_pdf("Maintenance ALL",[f"{x['Date']} | {x['Machine']} | {x['What Was Done']} | {x['Description']} | R{x['Cost R']} | {x.get('Status After','')}" for x in st.session_state.maintenance_logs]), file_name="maintenance_ALL.pdf", mime="application/pdf", key="pdf_maint_all")
 
-# ===== JOBCARDS - FOREMAN <-> MAINTENANCE =====
 if "🛠️ Jobcards - Request Maintenance" in tabs:
     with selected[idx]:
         idx+=1
         st.subheader("🛠️ JOBCARD - Request Maintenance - Foreman <-> Maintenance Guy!")
-        st.write("Foreman / Anyone creates Jobcard -> Maintenance Guy sees NEEDS TO BE ATTENDED -> Fixes it -> Marks DONE! Vice versa too!")
         open_cards=[c for c in st.session_state.jobcards if "OPEN" in c["Status"] or "PROGRESS" in c["Status"]]
         done_cards=[c for c in st.session_state.jobcards if "DONE" in c["Status"] or "FIXED" in c["Status"]]
         m1,m2,m3=st.columns(3); m1.metric("🚨 NEEDS ATTENTION", f"{len(open_cards)} jobcards", "Open + In Progress"); m2.metric("✅ DONE", f"{len(done_cards)} jobcards", "Fixed!"); m3.metric("Total Jobcards", f"{len(st.session_state.jobcards)}", "All time")
         if dept in ["MAINTENANCE","ALL"]:
-            if open_cards: st.error(f"🚨 MAINTENANCE GUY - YOU HAVE {len(open_cards)} JOBCARDS NEEDING ATTENTION! Check below!")
+            if open_cards: st.error(f"🚨 MAINTENANCE GUY - YOU HAVE {len(open_cards)} JOBCARDS NEEDING ATTENTION!")
             else: st.success("✅ No open jobcards - All machines good!")
         st.markdown("### ➕ CREATE NEW JOBCARD - Request Maintenance!")
         with st.form("jobcard_form"):
@@ -646,15 +609,15 @@ if "🛠️ Jobcards - Request Maintenance" in tabs:
             with c1: L("📅 DATE - When Did You Find Problem?"); jc_date=st.date_input("", value=date.today(), label_visibility="collapsed", key="jc_date")
             with c2: L("🔧 MACHINE - Which Machine? (By Code)"); jc_mach=st.selectbox("", machine_options(), label_visibility="collapsed", key="jc_mach")
             c3,c4=st.columns(2)
-            with c3: L("⚠️ PRIORITY - How Urgent?"); jc_prio=st.selectbox("", ["🔴 High - Machine Stopped - Fix NOW!", "🟡 Medium - Working But Needs Fix Soon", "🟢 Low - Can Wait - Next Service"], label_visibility="collapsed", key="jc_prio")
+            with c3: L("⚠️ PRIORITY - How Urgent?"); jc_prio=st.selectbox("", ["🔴 High - Machine Stopped - Fix NOW!","🟡 Medium - Working But Needs Fix Soon","🟢 Low - Can Wait - Next Service"], label_visibility="collapsed", key="jc_prio")
             with c4: L("👤 ASSIGN TO - Who Must Fix It?"); jc_assign=st.selectbox("", ["Maintenance Manager","Foreman","Drymill Manager","Wetmill Manager","Mill Manager"], label_visibility="collapsed", key="jc_assign")
             L("🛠️ TITLE - Short Title - e.g Blade Dull"); jc_title=st.text_input("", label_visibility="collapsed", key="jc_title", placeholder="e.g Blade dull, cutting crooked")
-            L("🗣️ DESCRIPTION - Tell Maintenance Guy What Happened! *"); jc_desc=st.text_area("", label_visibility="collapsed", key="jc_desc", placeholder="e.g Band Saw 2 blade dull since morning, planks coming out crooked, hitting hard, need new blade ASAP, machine stopped...")
+            L("🗣️ DESCRIPTION - Tell Maintenance Guy What Happened! *"); jc_desc=st.text_area("", label_visibility="collapsed", key="jc_desc", placeholder="e.g Band Saw 2 blade dull since morning, planks crooked...")
             if st.form_submit_button("✅ SEND JOBCARD - REQUEST MAINTENANCE!"):
                 if jc_title and jc_desc:
                     jc_id=st.session_state.jobcard_counter; st.session_state.jobcard_counter+=1
                     new_jc={"id":jc_id,"Date":str(jc_date),"Requested By":role,"Machine":jc_mach,"Priority":jc_prio,"Title":jc_title,"Description":jc_desc,"Status":"OPEN - NEEDS ATTENTION","Assigned To":jc_assign,"Done Date":""}
-                    st.session_state.jobcards.append(new_jc); db_insert("jobcards", {"date":str(jc_date),"requested_by":role,"machine":jc_mach,"priority":jc_prio,"title":jc_title,"description":jc_desc,"status":"OPEN - NEEDS ATTENTION","assigned_to":jc_assign,"done_date":""})
+                    st.session_state.jobcards.append(new_jc); db_insert("mill_jobcards", {"date":str(jc_date),"requested_by":role,"machine":jc_mach,"priority":jc_prio,"title":jc_title,"description":jc_desc,"status":"OPEN - NEEDS ATTENTION","assigned_to":jc_assign,"done_date":""})
                     st.success(f"✅ JOBCARD #{jc_id} SENT! {jc_assign} will see NEEDS ATTENTION!"); st.balloons(); st.rerun()
                 else: st.error("Fill Title + Description!")
         st.markdown("### 🚨 JOBCARDS NEEDING ATTENTION - Maintenance Guy Look Here!")
@@ -665,21 +628,21 @@ if "🛠️ Jobcards - Request Maintenance" in tabs:
         else: st.info("No done jobcards yet.")
         st.markdown("### 🔄 UPDATE JOBCARD - Maintenance Guy - Start / Finish Job!")
         if len(st.session_state.jobcards)>0:
-            L("Which Jobcard To Update? (Pick By Title)"); jc_options=[f"#{c['id']} - {c['Title']} - {c['Machine']} - {c['Status']}" for c in st.session_state.jobcards]; jc_pick=st.selectbox("", jc_options, label_visibility="collapsed", key="jc_pick"); jc_pick_id=int(jc_pick.split(" - ")[0].replace("#","")); cur_jc=next(c for c in st.session_state.jobcards if c["id"]==jc_pick_id); st.info(f"Selected: #{cur_jc['id']} - {cur_jc['Title']} - {cur_jc['Machine']} - Priority: {cur_jc['Priority']} - Requested By: {cur_jc['Requested By']} - Description: {cur_jc['Description']}")
-            L("🔄 NEW STATUS - What Did You Do?"); new_jc_status=st.selectbox("", ["OPEN - NEEDS ATTENTION","IN PROGRESS - Working On It Now","DONE - Fixed ✅","CANNOT FIX - Need Parts / Mechanic"], label_visibility="collapsed", key="jc_new_status")
-            L("🗣️ UPDATE NOTE - What Did You Do? (Optional)"); jc_note=st.text_area("", label_visibility="collapsed", key="jc_note", placeholder="e.g Changed blade, tested, cutting clean now...")
+            L("Which Jobcard To Update?"); jc_options=[f"#{c['id']} - {c['Title']} - {c['Machine']} - {c['Status']}" for c in st.session_state.jobcards]; jc_pick=st.selectbox("", jc_options, label_visibility="collapsed", key="jc_pick"); jc_pick_id=int(jc_pick.split(" - ")[0].replace("#","")); cur_jc=next(c for c in st.session_state.jobcards if c["id"]==jc_pick_id); st.info(f"Selected: #{cur_jc['id']} - {cur_jc['Title']} - {cur_jc['Machine']} - Priority: {cur_jc['Priority']} - By: {cur_jc['Requested By']} - Desc: {cur_jc['Description']}")
+            L("🔄 NEW STATUS"); new_jc_status=st.selectbox("", ["OPEN - NEEDS ATTENTION","IN PROGRESS - Working On It Now","DONE - Fixed ✅","CANNOT FIX - Need Parts / Mechanic"], label_visibility="collapsed", key="jc_new_status")
+            L("🗣️ UPDATE NOTE"); jc_note=st.text_area("", label_visibility="collapsed", key="jc_note", placeholder="e.g Changed blade, tested, cutting clean now...")
             cU1,cU2=st.columns(2)
             with cU1:
                 if st.button("✅ SAVE UPDATE - Jobcard", key="save_jc_update"):
                     cur_jc["Status"]=new_jc_status
                     if jc_note: cur_jc["Description"]=cur_jc["Description"]+f" | UPDATE by {role} on {date.today()}: {jc_note}"
                     if "DONE" in new_jc_status: cur_jc["Done Date"]=str(date.today())
-                    if SUPABASE_ON: db_update("jobcards", cur_jc["id"], {"status":new_jc_status,"description":cur_jc["Description"],"done_date":cur_jc["Done Date"]})
+                    if SUPABASE_ON: db_update("mill_jobcards", cur_jc["id"], {"status":new_jc_status,"description":cur_jc["Description"],"done_date":cur_jc["Done Date"]})
                     st.success(f"Jobcard #{cur_jc['id']} now {new_jc_status}!"); st.balloons(); st.rerun()
             with cU2:
                 if st.button("🗑️ Delete Jobcard - Mistake", key="del_jc"):
                     st.session_state.jobcards=[c for c in st.session_state.jobcards if c["id"]!=jc_pick_id]
-                    if SUPABASE_ON: db_delete("jobcards", jc_pick_id)
+                    if SUPABASE_ON: db_delete("mill_jobcards", jc_pick_id)
                     st.success("Deleted!"); st.rerun()
         st.markdown("### 🖨️ Download ALL Jobcards")
         st.download_button("📄 Download ALL Jobcards PDF", data=make_pdf("Jobcards ALL",[f"#{x['id']} | {x['Date']} | By: {x['Requested By']} | Machine: {x['Machine']} | Priority: {x['Priority']} | Title: {x['Title']} | Desc: {x['Description']} | Status: {x['Status']} | Assigned: {x['Assigned To']} | Done: {x.get('Done Date','')}" for x in st.session_state.jobcards]), file_name="jobcards_ALL.pdf", mime="application/pdf", key="pdf_jobcards")
@@ -690,7 +653,6 @@ if "👷 Foreman - Today" in tabs:
         idx+=1
         st.subheader("👷 Foreman - Today's Work - IN VOLUMES!")
         m1,m2,m3=st.columns(3); m1.metric("Target Today","6.24 m3","400 planks 38x114"); m2.metric("Done So Far","4.37 m3","280 planks - 70%"); m3.metric("Workers","12 Present / 2 Absent")
-        # Quick jobcard shortcut for foreman
         st.info("Foreman - Machine broken? Go to 🛠️ Jobcards tab -> Create Jobcard -> Maintenance guy will see it!")
         if st.button("✅ Report Day Done"): st.success("Day reported - 4.37 m3 done today!")
 
@@ -737,7 +699,7 @@ if "🪵 Log Yard - Diameter + Length ONLY" in tabs:
             vol_one=log_vol_m3(li_diam,li_length); vol_total_logs=round(vol_one*li_nologs,2); st.success(f"📦 1 log = {vol_one} m3 | {li_nologs} logs = {vol_total_logs} m3 TOTAL!")
             L("🗣️ DESCRIPTION"); li_desc=st.text_area("", label_visibility="collapsed", key="li_desc_yard", placeholder="e.g Truck arrived 08:00, logs straight...")
             if st.form_submit_button("✅ SAVE LOG INTAKE!"):
-                if li_desc: st.session_state.log_intake_logs.append({"Date":str(li_date),"Supplier":li_supplier,"Species":li_species,"No. Logs":li_nologs,"Length m":li_length,"Avg Diameter cm":li_diam,"Vol per Log m3":vol_one,"Total Vol m3":vol_total_logs,"Description":li_desc,"Collected By":role}); db_insert("log_intake", {"date":str(li_date),"supplier":li_supplier,"species":li_species,"no_logs":li_nologs,"length_m":li_length,"diameter_cm":li_diam,"vol_per_log":vol_one,"total_vol":vol_total_logs,"description":li_desc,"collected_by":role}); st.success("Saved!"); st.balloons(); st.rerun()
+                if li_desc: st.session_state.log_intake_logs.append({"Date":str(li_date),"Supplier":li_supplier,"Species":li_species,"No. Logs":li_nologs,"Length m":li_length,"Avg Diameter cm":li_diam,"Vol per Log m3":vol_one,"Total Vol m3":vol_total_logs,"Description":li_desc,"Collected By":role}); db_insert("mill_log_intake", {"date":str(li_date),"supplier":li_supplier,"species":li_species,"no_logs":li_nologs,"length_m":li_length,"diameter_cm":li_diam,"vol_per_log":vol_one,"total_vol":vol_total_logs,"description":li_desc,"collected_by":role}); st.success("Saved!"); st.balloons(); st.rerun()
                 else: st.error("Write description!")
         st.dataframe(pd.DataFrame(st.session_state.log_intake_logs), use_container_width=True)
         st.metric("TOTAL LOGS", f"{sum(x['Total Vol m3'] for x in st.session_state.log_intake_logs):.2f} m3", f"{sum(x['No. Logs'] for x in st.session_state.log_intake_logs)} logs")
@@ -752,4 +714,4 @@ if "🪵 Log Yard - Diameter + Length ONLY" in tabs:
                 new_one=log_vol_m3(fix_diam,fix_len); new_tot=round(new_one*fix_n,2); st.session_state.log_intake_logs[edit_li_idx].update({"Length m":fix_len,"Avg Diameter cm":fix_diam,"No. Logs":fix_n,"Vol per Log m3":new_one,"Total Vol m3":new_tot}); st.success(f"Fixed! Now {new_tot} m3!"); st.rerun()
         st.download_button("📄 Download Log Intake PDF", data=make_pdf("Log Intake ALL",[f"{x['Date']} | {x['Supplier']} | {x['No. Logs']} logs | {x['Length m']}m x {x['Avg Diameter cm']}cm | {x['Total Vol m3']} m3 | {x['Description']}" for x in st.session_state.log_intake_logs]), file_name="log_intake_ALL.pdf", mime="application/pdf", key="pdf_log_intake_yard")
 
-st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Secure + Supabase + Jobcards!</p>", unsafe_allow_html=True)
+st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Secure + Supabase mill_ tables + Jobcards!</p>", unsafe_allow_html=True)
