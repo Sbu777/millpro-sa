@@ -88,8 +88,7 @@ def can_see(allowed):
     return dept == "ALL" or dept in allowed
 
 def clean_text(t):
-    # Remove emojis - PDF hates them!
-    return str(t).encode('latin-1', 'ignore').decode('latin-1').replace('✅','[OK]').replace('⚠️','[!]').replace('❌','[OUT]').replace('🟢','[OK]').replace('🟡','[!]').replace('🔴','[BROKEN]')
+    return str(t).encode('latin-1', 'ignore').decode('latin-1')
 
 def make_pdf(title, rows):
     pdf = FPDF()
@@ -138,7 +137,7 @@ if "🪵 Wetmill" in tabs:
         st.write("**Today's Cutting Target:** Cut 100x 38x114 from Pine logs")
         st.dataframe(pd.DataFrame([{"Log Batch":"SAB-001","Supplier":"Sabie Timber","Logs":25,"Species":"Pine"},{"Log Batch":"GRS-002","Supplier":"Graskop Logs","Logs":20,"Species":"Pine"}]), use_container_width=True)
         rows = ["Logs In Today: 45", "Logs Cut: 38", "Green Planks 38x114: 520", "Workers Present: 8/10"]
-        st.download_button("📄 Download Wetmill Report PDF", data=make_pdf("Wetmill Report", rows), file_name="wetmill_report.pdf", mime="application/pdf")
+        st.download_button("📄 Download Wetmill Report PDF", data=make_pdf("Wetmill Report", rows), file_name="wetmill_report.pdf", mime="application/pdf", key="pdf_wetmill")
 
 # DRYMILL
 if "🔥 Drymill" in tabs:
@@ -151,7 +150,7 @@ if "🔥 Drymill" in tabs:
         m3.metric("Planed Today", "300 planks")
         st.dataframe(pd.DataFrame([{"Kiln":"Kiln 1","Product":"38x114","Temp":"65°C","Days Left":2},{"Kiln":"Kiln 2","Product":"-","Temp":"-","Days Left":0}]), use_container_width=True)
         rows = ["Kiln 1: 65C - 38x114 - 2 days left", "Kiln 2: Empty", "Planed Today: 300 planks"]
-        st.download_button("📄 Download Drymill Report PDF", data=make_pdf("Drymill Report", rows), file_name="drymill_report.pdf", mime="application/pdf")
+        st.download_button("📄 Download Drymill Report PDF", data=make_pdf("Drymill Report", rows), file_name="drymill_report.pdf", mime="application/pdf", key="pdf_drymill")
 
 # PRODUCTS
 if "📦 Products & Stock" in tabs:
@@ -185,7 +184,7 @@ if "📦 Products & Stock" in tabs:
                 st.success(f"Updated {sel}!")
                 st.rerun()
         rows = [f"{p['Product']} - Stock: {p['Stock']} - Price R{p['Price']} - {p['Status']}" for p in st.session_state.products]
-        st.download_button("📄 Download Stock Report PDF", data=make_pdf("Stock Report", rows), file_name="stock_report.pdf", mime="application/pdf")
+        st.download_button("📄 Download Stock Report PDF", data=make_pdf("Stock Report", rows), file_name="stock_report.pdf", mime="application/pdf", key="pdf_stock_products")
 
 # SALES - MILL MANAGER ONLY
 if "💰 Sales & Customers" in tabs:
@@ -215,7 +214,7 @@ if "💰 Sales & Customers" in tabs:
                 st.success(f"Sold {qty}x {prod} to {cust} - {pay}!")
                 st.rerun()
         rows = ["Mkhuhlu Hardware - 38x114x3.6m - 200 - R17000 - Owes", "Sabie Builders - 38x114x3.6m - 50 - R4500 - Cash", "Walk-in - 50x76x3.6m - 10 - R950 - Cash"]
-        st.download_button("📄 Download Sales Report PDF", data=make_pdf("Sales Report", rows), file_name="sales_report.pdf", mime="application/pdf")
+        st.download_button("📄 Download Sales Report PDF", data=make_pdf("Sales Report", rows), file_name="sales_report.pdf", mime="application/pdf", key="pdf_sales")
 
 # MAINTENANCE
 if "🔧 Maintenance" in tabs:
@@ -237,7 +236,7 @@ if "🔧 Maintenance" in tabs:
                 st.success(f"Logged: {mach} - {what} - R{cost}")
                 st.rerun()
         rows = [f"{m['Machine']} - {m['Status']} - Next Due: {m['Next Due']} - Cost R{m['Cost']}" for m in st.session_state.machines]
-        st.download_button("📄 Download Maintenance Report PDF", data=make_pdf("Maintenance Report", rows), file_name="maintenance_report.pdf", mime="application/pdf")
+        st.download_button("📄 Download Maintenance Report PDF", data=make_pdf("Maintenance Report", rows), file_name="maintenance_report.pdf", mime="application/pdf", key="pdf_maint")
 
 # FOREMAN
 if "👷 Foreman - Today" in tabs:
@@ -272,7 +271,7 @@ if "📅 Production Schedule" in tabs:
                     st.success(f"{w} assigned to {m}!")
                     st.rerun()
         rows = [f"{x['Worker']} - {x['Shift']} - {x['Machine']} - {x['Task']}" for x in st.session_state.schedule]
-        st.download_button("📄 Download Schedule PDF", data=make_pdf("Production Schedule", rows), file_name="schedule.pdf", mime="application/pdf")
+        st.download_button("📄 Download Schedule PDF", data=make_pdf("Production Schedule", rows), file_name="schedule.pdf", mime="application/pdf", key="pdf_schedule")
 
 # DATA COLLECTION
 if "📝 Data Collection" in tabs:
@@ -294,6 +293,6 @@ if "📝 Data Collection" in tabs:
                 st.rerun()
         st.dataframe(pd.DataFrame(st.session_state.products), use_container_width=True)
         rows = [f"{p['Product']} - Stock: {p['Stock']} - Price R{p['Price']}" for p in st.session_state.products]
-        st.download_button("📄 Download Stock Report PDF", data=make_pdf("Stock Report - Data Collection", rows), file_name="stock_report.pdf", mime="application/pdf")
+        st.download_button("📄 Download Stock Report PDF", data=make_pdf("Stock Report - Data Collection", rows), file_name="stock_report_data.pdf", mime="application/pdf", key="pdf_stock_data")
 
 st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money</p>", unsafe_allow_html=True)
