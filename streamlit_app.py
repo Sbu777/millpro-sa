@@ -1,4 +1,4 @@
-# MillPro SA - FULL CLEAN VERSION - Smart Scheduler Demand vs Supply + Kiln + Recovery AFTER Kiln + Edit/Delete ALL + Unlimited Sizes
+# MillPro SA - FULL CLEAN - LIVE Wetmill From Log Yard + Despatch + Smart Scheduler + Kiln Recovery
 import streamlit as st, pandas as pd, re, math, hashlib
 from fpdf import FPDF
 from datetime import date, datetime, timedelta
@@ -32,11 +32,13 @@ def inv_pdf(inv):
     p=FPDF(); p.add_page(); p.set_font("Arial","B",20); p.cell(0,12,"MillPro SA - INVOICE",new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","",11); p.cell(0,8,clean(f"Invoice: {inv['Invoice No']} Date: {inv['Date']} Customer: {inv['Customer']}"),new_x="LMARGIN",new_y="NEXT"); p.cell(0,8,clean(f"Product: {inv['Product']} Pieces: {inv['Pieces']} = {inv['Volume m3']} m3 Price: R{inv['Price/piece R']}"),new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","B",14); p.cell(0,10,clean(f"TOTAL: R{inv['Total R']} Status: {inv['Status']}"),new_x="LMARGIN",new_y="NEXT"); return bytes(p.output())
 def quote_pdf(q):
     p=FPDF(); p.add_page(); p.set_font("Arial","B",20); p.cell(0,12,"MillPro SA - QUOTATION",new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","",11); p.cell(0,8,clean(f"Quote: {q['Quote No']} Date: {q['Date']} Customer: {q['Customer']} Valid: {q['Valid Until']}"),new_x="LMARGIN",new_y="NEXT"); p.cell(0,8,clean(f"Product: {q['Product']} Pieces: {q['Pieces']} = {q['Volume m3']} m3 Price: R{q['Price/piece R']}"),new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","B",14); p.cell(0,10,clean(f"TOTAL: R{q['Total R']}"),new_x="LMARGIN",new_y="NEXT"); return bytes(p.output())
+def desp_pdf(d):
+    p=FPDF(); p.add_page(); p.set_font("Arial","B",20); p.cell(0,12,"MillPro SA - DESPATCH NOTE",new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","",11); p.cell(0,8,clean(f"Despatch: {d['Despatch No']} Date: {d['Date']} Customer: {d['Customer']}"),new_x="LMARGIN",new_y="NEXT"); p.cell(0,8,clean(f"Product: {d['Product']} Pieces: {d['Pieces']} = {d['Volume m3']} m3 Truck: {d['Truck Reg']} Driver: {d['Driver']}"),new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","B",14); p.cell(0,10,clean(f"Status: {d['Status']}"),new_x="LMARGIN",new_y="NEXT"); return bytes(p.output())
 if "user" not in st.session_state: st.session_state.user=None
 if "attempts" not in st.session_state: st.session_state.attempts=0
 if not st.session_state.user:
     st.markdown("<h1 style='text-align:center'>🪵 MillPro SA</h1>",unsafe_allow_html=True)
-    st.markdown("<p style='text-align:center;color:white'>From Log To Money - Smart Scheduler: Demand vs Supply</p>",unsafe_allow_html=True)
+    st.markdown("<p style='text-align:center;color:white'>From Log To Money - Live Wetmill + Despatch + Smart Scheduler</p>",unsafe_allow_html=True)
     _,c,_=st.columns([1,2,1])
     with c:
         L("👤 USERNAME"); u=st.text_input("",label_visibility="collapsed",key="login_u")
@@ -54,28 +56,34 @@ with c2:
 if "customers" not in st.session_state: st.session_state.customers=["Mkhuhlu Hardware","Sabie Builders","Walk-in","Bushbuckridge Builder","Graskop Builders","Nelspruit Timber World","Hazyview Hardware","White River Builders","Lydenburg Lumber","Mkhondo Builders","Sabie Hardware","Thulamahashe Builders"]
 if "products" not in st.session_state: st.session_state.products=[{"Product":"38x114x3.6m","Timber":"Pine","Stock (pieces)":1240,"Price per piece R":85,"Status":"In Stock"},{"Product":"38x114x6.0m","Timber":"Pine","Stock (pieces)":320,"Price per piece R":145,"Status":"In Stock"},{"Product":"50x76x3.6m","Timber":"Pine","Stock (pieces)":860,"Price per piece R":65,"Status":"In Stock"},{"Product":"50x152x6.0m","Timber":"Pine","Stock (pieces)":95,"Price per piece R":185,"Status":"Low"},{"Product":"76x76x3.0m","Timber":"Gum","Stock (pieces)":210,"Price per piece R":120,"Status":"In Stock"},{"Product":"38x152x3.6m","Timber":"Pine","Stock (pieces)":480,"Price per piece R":95,"Status":"In Stock"},{"Product":"25x100x3.6m","Timber":"Pine","Stock (pieces)":640,"Price per piece R":48,"Status":"In Stock"},{"Product":"100x100x3.0m","Timber":"Gum","Stock (pieces)":60,"Price per piece R":155,"Status":"Low"}]
 if "machines" not in st.session_state: st.session_state.machines=[{"Machine":"Band Saw 1","Code":"BS-01","Status":"Good","Last Service":"2026-08-01","Next Due":"2026-09-01","Cost":850},{"Machine":"Band Saw 2","Code":"BS-02","Status":"Blade Dull","Last Service":"2026-07-20","Next Due":"2026-08-10","Cost":850},{"Machine":"Band Saw 3","Code":"BS-03","Status":"Good","Last Service":"2026-08-05","Next Due":"2026-09-05","Cost":850},{"Machine":"Edger","Code":"EDG-01","Status":"Good","Last Service":"2026-08-03","Next Due":"2026-09-03","Cost":400},{"Machine":"Planer","Code":"PLN-01","Status":"Broken","Last Service":"2026-07-15","Next Due":"2026-08-01","Cost":2400},{"Machine":"Kiln 1","Code":"KLN-01","Status":"Drying","Last Service":"2026-07-25","Next Due":"2026-08-25","Cost":0},{"Machine":"Kiln 2","Code":"KLN-02","Status":"Drying","Last Service":"2026-07-25","Next Due":"2026-08-25","Cost":0},{"Machine":"Forklift","Code":"FLT-01","Status":"Good","Last Service":"2026-07-28","Next Due":"2026-08-28","Cost":1200}]
-if "kiln_logs" not in st.session_state: st.session_state.kiln_logs=[{"id":1,"Date In":"2026-08-04","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Pieces In":800,"Vol In":12.48,"Temp":"65C","Days":5,"Date Out":"2026-08-09","Pieces Out":790,"Vol Out":12.32,"Moisture":"12% - Dry","Status":"Done - Out","Description":"800 in, 790 out, 10 cracked","Created By":"Drymill Manager"},{"id":2,"Date In":"2026-08-06","Kiln":"KLN-02 - Kiln 2","Product":"50x76x3.6m","Pieces In":950,"Vol In":13.03,"Temp":"68C","Days":6,"Date Out":"2026-08-12","Pieces Out":0,"Vol Out":0,"Moisture":"20% - Still Wet","Status":"In Kiln - Still Drying","Description":"Loaded 950, drying, check Friday","Created By":"Drymill Manager"},{"id":3,"Date In":"2026-08-07","Kiln":"KLN-01 - Kiln 1","Product":"38x152x3.6m","Pieces In":600,"Vol In":12.48,"Temp":"62C","Days":4,"Date Out":"2026-08-11","Pieces Out":0,"Vol Out":0,"Moisture":"18% - Almost Dry","Status":"In Kiln - Still Drying","Description":"600 loaded for Mkhuhlu order","Created By":"Foreman"}]
-if "kiln_rec" not in st.session_state: st.session_state.kiln_rec=[{"id":1,"Date":"2026-08-09","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Green Vol m3":13.30,"Dry Vol m3":12.32,"Recovery %":92.6,"Loss m3":0.98,"Description":"Good drying, little crack","Created By":"Drymill Manager"},{"id":2,"Date":"2026-08-08","Kiln":"KLN-02 - Kiln 2","Product":"50x76x3.6m","Green Vol m3":14.10,"Dry Vol m3":13.03,"Recovery %":92.4,"Loss m3":1.07,"Description":"Good, some shrink","Created By":"Drymill Manager"}]
+if "kiln_logs" not in st.session_state: st.session_state.kiln_logs=[{"id":1,"Date In":"2026-08-04","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Pieces In":800,"Vol In":12.48,"Temp":"65C","Days":5,"Date Out":"2026-08-09","Pieces Out":790,"Vol Out":12.32,"Moisture":"12% - Dry","Status":"Done - Out","Description":"800 in, 790 out, 10 cracked","Created By":"Drymill Manager"},{"id":2,"Date In":"2026-08-06","Kiln":"KLN-02 - Kiln 2","Product":"50x76x3.6m","Pieces In":950,"Vol In":13.03,"Temp":"68C","Days":6,"Date Out":"2026-08-12","Pieces Out":0,"Vol Out":0,"Moisture":"20% - Still Wet","Status":"In Kiln - Still Drying","Description":"Loaded 950, drying","Created By":"Drymill Manager"},{"id":3,"Date In":"2026-08-07","Kiln":"KLN-01 - Kiln 1","Product":"38x152x3.6m","Pieces In":600,"Vol In":12.48,"Temp":"62C","Days":4,"Date Out":"2026-08-11","Pieces Out":0,"Vol Out":0,"Moisture":"18% - Almost Dry","Status":"In Kiln - Still Drying","Description":"600 loaded for Mkhuhlu order","Created By":"Foreman"}]
+if "kiln_rec" not in st.session_state: st.session_state.kiln_rec=[{"id":1,"Date":"2026-08-09","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Green Vol m3":13.30,"Dry Vol m3":12.32,"Recovery %":92.6,"Loss m3":0.98,"Description":"Good drying","Created By":"Drymill Manager"}]
 if "jobcards" not in st.session_state: st.session_state.jobcards=[{"id":1,"Date":"2026-08-06","Requested By":"Foreman","Machine":"BS-02 - Band Saw 2","Priority":"High","Title":"Blade dull, cutting crooked","Description":"Blade dull, planks crooked","Status":"OPEN - NEEDS ATTENTION","Assigned To":"Maintenance Manager","Done Date":""},{"id":2,"Date":"2026-08-05","Requested By":"Drymill Manager","Machine":"PLN-01 - Planer","Priority":"High","Title":"Planer motor burnt","Description":"Motor smelling burnt","Status":"IN PROGRESS","Assigned To":"Maintenance Manager","Done Date":""}]
-if "maint_logs" not in st.session_state: st.session_state.maint_logs=[{"Date":"2026-08-01","Machine":"BS-01 - Band Saw 1","What Was Done":"Changed blade","Description":"Blade dull, changed","Cost R":850,"Logged By":"Maintenance Manager","Status After":"Good"},{"Date":"2026-08-03","Machine":"EDG-01 - Edger","What Was Done":"Sharpened blades","Description":"Edger blunt","Cost R":400,"Logged By":"Maintenance Manager","Status After":"Good"}]
-if "maint_due" not in st.session_state: st.session_state.maint_due=[{"Date":"2026-08-01","Machine":"BS-02 - Band Saw 2","Task":"Change blade + bearings","Due Date":"2026-08-10","Description":"Blade due, bearings noisy","Status":"OVERDUE","Created By":"Foreman"},{"Date":"2026-08-03","Machine":"PLN-01 - Planer","Task":"Replace motor","Due Date":"2026-08-12","Description":"Motor burnt, waiting parts","Status":"OVERDUE","Created By":"Maintenance Manager"}]
-if "schedule" not in st.session_state: st.session_state.schedule=[{"Date":str(date.today()),"Worker":"Sipho","Shift":"Morning 06:00-14:00","Machine":"BS-01 - Band Saw 1","Task":"Cut 38x114 for Mkhuhlu","Target Vol m3":6.24,"Description":"Cut Pine for Mkhuhlu - 400 planks"},{"Date":str(date.today()),"Worker":"John","Shift":"Morning 06:00-14:00","Machine":"BS-03 - Band Saw 3","Task":"Cut 50x76 for Sabie","Target Vol m3":5.48,"Description":"Cut 50x76 - 400 planks for Sabie Builders"},{"Date":str(date.today()+timedelta(days=1)),"Worker":"Thabo","Shift":"Morning 06:00-14:00","Machine":"KLN-01 - Kiln 1","Task":"Unload Kiln 1 + Load new","Target Vol m3":12.48,"Description":"Unload 38x152, load 38x114"}]
-if "yard_logs" not in st.session_state: st.session_state.yard_logs=[{"Date":"2026-08-05","Product":"38x114x3.6m","Counted Pieces":1240,"Volume m3":19.34,"Sold Pieces":50,"Sold Vol m3":0.78,"Description":"Back Yard - Dry Planks","Collected By":"Log Yard Collector"},{"Date":"2026-08-06","Product":"50x76x3.6m","Counted Pieces":860,"Volume m3":11.79,"Sold Pieces":120,"Sold Vol m3":1.64,"Description":"Front Yard - Dry","Collected By":"Foreman"}]
-if "sales_logs" not in st.session_state: st.session_state.sales_logs=[{"Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Total R":17000,"Payment":"Credit - Owes","Sold By":"Sales Manager"},{"Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Total R":22750,"Payment":"Cash","Sold By":"Sales Manager"},{"Date":"2026-08-07","Customer":"Graskop Builders","Product":"38x114x6.0m","Pieces":120,"Volume m3":3.12,"Price/piece R":145,"Total R":17400,"Payment":"Credit - Owes","Sold By":"Sales Manager"},{"Date":"2026-08-08","Customer":"Hazyview Hardware","Product":"38x152x3.6m","Pieces":180,"Volume m3":3.74,"Price/piece R":95,"Total R":17100,"Payment":"Cash","Sold By":"Sales Manager"}]
-if "invoices" not in st.session_state: st.session_state.invoices=[{"Invoice No":"INV-001","Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Total R":17000,"Payment":"Credit - Owes","Status":"Unpaid - Owes","Created By":"Sales Manager"},{"Invoice No":"INV-002","Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Total R":22750,"Payment":"Cash","Status":"Paid","Created By":"Sales Manager"},{"Invoice No":"INV-003","Date":"2026-08-07","Customer":"Graskop Builders","Product":"38x114x6.0m","Pieces":120,"Volume m3":3.12,"Price/piece R":145,"Total R":17400,"Payment":"Credit - Owes","Status":"Unpaid - Owes","Created By":"Sales Manager"}]
+if "maint_logs" not in st.session_state: st.session_state.maint_logs=[{"Date":"2026-08-01","Machine":"BS-01 - Band Saw 1","What Was Done":"Changed blade","Description":"Blade dull, changed","Cost R":850,"Logged By":"Maintenance Manager","Status After":"Good"}]
+if "maint_due" not in st.session_state: st.session_state.maint_due=[{"Date":"2026-08-01","Machine":"BS-02 - Band Saw 2","Task":"Change blade + bearings","Due Date":"2026-08-10","Description":"Blade due, bearings noisy","Status":"OVERDUE","Created By":"Foreman"}]
+if "schedule" not in st.session_state: st.session_state.schedule=[{"Date":str(date.today()),"Worker":"Sipho","Shift":"Morning 06:00-14:00","Machine":"BS-01 - Band Saw 1","Task":"Cut 38x114 for Mkhuhlu","Target Vol m3":6.24,"Description":"Cut Pine for Mkhuhlu - 400 planks"}]
+if "yard_logs" not in st.session_state: st.session_state.yard_logs=[{"Date":"2026-08-05","Product":"38x114x3.6m","Counted Pieces":1240,"Volume m3":19.34,"Sold Pieces":50,"Sold Vol m3":0.78,"Description":"Back Yard - Dry Planks","Collected By":"Log Yard Collector"}]
+if "sales_logs" not in st.session_state: st.session_state.sales_logs=[{"Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Total R":17000,"Payment":"Credit - Owes","Sold By":"Sales Manager"},{"Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Total R":22750,"Payment":"Cash","Sold By":"Sales Manager"}]
+if "invoices" not in st.session_state: st.session_state.invoices=[{"Invoice No":"INV-001","Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Total R":17000,"Payment":"Credit - Owes","Status":"Unpaid - Owes","Created By":"Sales Manager"},{"Invoice No":"INV-002","Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Total R":22750,"Payment":"Cash","Status":"Paid","Created By":"Sales Manager"}]
 if "quotes" not in st.session_state: st.session_state.quotes=[{"Quote No":"QT-001","Date":"2026-08-06","Customer":"Graskop Builders","Product":"38x114x3.6m","Pieces":100,"Volume m3":1.56,"Price/piece R":88,"Total R":8800,"Valid Until":"2026-08-20","Status":"Sent - Waiting","Notes":"Delivery to Graskop","Created By":"Sales Manager"},{"Quote No":"QT-002","Date":"2026-08-08","Customer":"Nelspruit Timber World","Product":"50x152x6.0m","Pieces":200,"Volume m3":9.12,"Price/piece R":185,"Total R":37000,"Valid Until":"2026-08-25","Status":"Sent - Waiting","Notes":"Big order, needs kiln","Created By":"Sales Manager"}]
-if "orders" not in st.session_state: st.session_state.orders=[{"id":1,"Date":"2026-08-08","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Pieces":400,"Volume m3":6.24,"Due Date":str(date.today()+timedelta(days=2)),"Priority":"URGENT - Due in 2 days!","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager"},{"id":2,"Date":"2026-08-08","Customer":"Nelspruit Timber World","Product":"50x152x6.0m","Pieces":200,"Volume m3":9.12,"Due Date":str(date.today()+timedelta(days=7)),"Priority":"Medium - Due in 7 days","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager"},{"id":3,"Date":"2026-08-09","Customer":"White River Builders","Product":"38x152x3.6m","Pieces":300,"Volume m3":6.24,"Due Date":str(date.today()+timedelta(days=3)),"Priority":"URGENT - Due in 3 days!","Status":"In Kiln - Drying","Created By":"Sales Manager"},{"id":4,"Date":"2026-08-09","Customer":"Lydenburg Lumber","Product":"76x76x3.0m","Pieces":150,"Volume m3":2.59,"Due Date":str(date.today()+timedelta(days=5)),"Priority":"Low - Due in 5 days","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager"}]
+if "orders" not in st.session_state: st.session_state.orders=[{"id":1,"Date":"2026-08-08","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Pieces":400,"Volume m3":6.24,"Due Date":str(date.today()+timedelta(days=2)),"Priority":"URGENT - Due in 2 days!","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager"},{"id":2,"Date":"2026-08-08","Customer":"Nelspruit Timber World","Product":"50x152x6.0m","Pieces":200,"Volume m3":9.12,"Due Date":str(date.today()+timedelta(days=7)),"Priority":"Medium - Due in 7 days","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager"},{"id":3,"Date":"2026-08-09","Customer":"White River Builders","Product":"38x152x3.6m","Pieces":300,"Volume m3":6.24,"Due Date":str(date.today()+timedelta(days=3)),"Priority":"URGENT - Due in 3 days!","Status":"In Kiln - Drying","Created By":"Sales Manager"}]
+# LOG YARD IS THE SOURCE - Wetmill reads from here LIVE!
 if "log_intake" not in st.session_state: st.session_state.log_intake=[{"Date":"2026-08-06","Supplier":"Sabie Timber","Species":"Pine","No. Logs":25,"Length m":6.0,"Avg Diameter cm":32,"Vol per Log m3":0.4825,"Total Vol m3":12.06,"Description":"Truck arrived","Collected By":"Log Yard Collector"},{"Date":"2026-08-08","Supplier":"Graskop Logs","Species":"Pine","No. Logs":40,"Length m":6.1,"Avg Diameter cm":34,"Vol per Log m3":0.5539,"Total Vol m3":22.16,"Description":"40 logs, good straight","Collected By":"Log Yard Collector"},{"Date":"2026-08-09","Supplier":"Mkhuhlu Logs","Species":"Gum","No. Logs":18,"Length m":5.8,"Avg Diameter cm":28,"Vol per Log m3":0.3571,"Total Vol m3":6.43,"Description":"Gum for 76x76","Collected By":"Log Yard Collector"}]
+# WETMILL - What Wetmill actually cut - LIVE, not typed!
+if "wetmill_logs" not in st.session_state: st.session_state.wetmill_logs=[{"Date":"2026-08-06","Supplier":"Sabie Timber","Species":"Pine","Logs Cut":20,"Log Vol m3":9.65,"Machine":"BS-01 - Band Saw 1","Product":"38x114x3.6m","Green Pieces Out":420,"Green Vol m3":6.55,"Recovery %":67.9,"To Kiln":"Yes - To Kiln 1","Description":"Cut 20 logs, 420 planks","Cut By":"Wetmill Manager"},{"Date":"2026-08-07","Supplier":"Graskop Logs","Species":"Pine","Logs Cut":25,"Log Vol m3":13.85,"Machine":"BS-03 - Band Saw 3","Product":"50x76x3.6m","Green Pieces Out":520,"Green Vol m3":7.13,"Recovery %":51.5,"To Kiln":"Yes - To Kiln 2","Description":"Cut 25 logs, 520 planks","Cut By":"Wetmill Manager"},{"Date":"2026-08-08","Supplier":"Sabie Timber","Species":"Pine","Logs Cut":20,"Log Vol m3":9.65,"Machine":"BS-01 - Band Saw 1","Product":"38x114x3.6m","Green Pieces Out":400,"Green Vol m3":6.24,"Recovery %":64.7,"To Kiln":"Yes - To Kiln 1","Description":"Cut for Mkhuhlu order","Cut By":"Sipho"}]
 if "fj_logs" not in st.session_state: st.session_state.fj_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Shorts In Pieces":120,"Shorts Vol m3":0.62,"Joined Out Pieces":80,"Joined Out Vol m3":1.25,"Description":"Joined shorts","Collected By":"Drymill Manager"}]
 if "planer_logs" not in st.session_state: st.session_state.planer_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Rough In Pieces":300,"Rough Vol m3":4.68,"Planed Out Pieces":290,"Planed Out Vol m3":4.52,"Rejected":10,"Description":"Planed dry","Collected By":"Drymill Manager"}]
 if "stack_logs" not in st.session_state: st.session_state.stack_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Location":"Back Yard","No. Stacks":3,"Pieces per Stack":400,"Total Pieces":1200,"Total Vol m3":18.71,"Description":"3 stacks","Collected By":"Log Yard Collector"}]
-if "sawdust" not in st.session_state: st.session_state.sawdust=[{"Date":"2026-08-06","Source":"BS-01 - Band Saw 1","Amount Kg":850,"Amount Tons":0.85,"Sold / Used For":"Sold to farmer","Price R":425,"Description":"Sawdust sold","Collected By":"Foreman"},{"Date":"2026-08-08","Source":"All Saws Together","Amount Kg":1200,"Amount Tons":1.2,"Sold / Used For":"Sold to chicken house","Price R":600,"Description":"Chicken house bought","Collected By":"Foreman"}]
-if "inv_c" not in st.session_state: st.session_state.inv_c=4
+if "sawdust" not in st.session_state: st.session_state.sawdust=[{"Date":"2026-08-06","Source":"BS-01 - Band Saw 1","Amount Kg":850,"Amount Tons":0.85,"Sold / Used For":"Sold to farmer","Price R":425,"Description":"Sawdust sold","Collected By":"Foreman"}]
+# DESPATCH - Trucks leaving the mill!
+if "despatch_logs" not in st.session_state: st.session_state.despatch_logs=[{"Despatch No":"DSP-001","Date":"2026-08-07","Customer":"Mkhuhlu Hardware","Order No":"Order #1","Product":"38x114x3.6m","Pieces":200,"Volume m3":3.12,"Truck Reg":"JXY 123 MP","Driver":"Thabo Mokoena","Driver Phone":"082 123 4567","Loaded By":"Foreman","Status":"Delivered - Signed","Notes":"Customer signed, happy","Created By":"Sales Manager"},{"Despatch No":"DSP-002","Date":"2026-08-08","Customer":"Sabie Builders","Order No":"Order #2","Product":"50x76x3.6m","Pieces":350,"Volume m3":4.80,"Truck Reg":"KLM 456 MP","Driver":"Sipho Nkosi","Driver Phone":"083 987 6543","Loaded By":"Thabo","Status":"On Truck - On The Road","Notes":"Left 09:00, ETA 11:00","Created By":"Foreman"}]
+if "inv_c" not in st.session_state: st.session_state.inv_c=3
 if "qt_c" not in st.session_state: st.session_state.qt_c=3
 if "jc_c" not in st.session_state: st.session_state.jc_c=3
 if "kiln_c" not in st.session_state: st.session_state.kiln_c=4
-if "rec_c" not in st.session_state: st.session_state.rec_c=3
-if "ord_c" not in st.session_state: st.session_state.ord_c=5
+if "rec_c" not in st.session_state: st.session_state.rec_c=2
+if "ord_c" not in st.session_state: st.session_state.ord_c=4
+if "dsp_c" not in st.session_state: st.session_state.dsp_c=3
 def can(a): return dept=="ALL" or dept in a
 def prod_vol():
     o=[]
@@ -131,13 +139,14 @@ def edit_del(lst,prefix,fields):
 tabs=[]
 if can(["ALL"]): tabs.append("👑 Admin")
 if can(["ALL","SALES","FOREMAN","ASSISTANT","WETMILL","DRYMILL"]): tabs.append("🧠 Smart Scheduler - Demand vs Supply")
-if can(["ALL","WETMILL","ASSISTANT","FOREMAN"]): tabs.append("🪵 Wetmill")
+if can(["ALL","WETMILL","ASSISTANT","FOREMAN"]): tabs.append("🪵 Wetmill - LIVE From Log Yard")
 if can(["ALL","DRYMILL","ASSISTANT","FOREMAN"]): tabs.append("🔥 Drymill + Foreman")
 if can(["ALL","DRYMILL","ASSISTANT","DATA","FOREMAN","SALES"]): tabs.append("📦 Stock")
 if can(["ALL","SALES"]): tabs.append("💰 Sales")
 if can(["ALL","SALES"]): tabs.append("🧾 Invoices")
 if can(["ALL","SALES"]): tabs.append("📋 Quotations")
 if can(["ALL","SALES"]): tabs.append("👥 Customers")
+if can(["ALL","SALES","FOREMAN","ASSISTANT","DRYMILL"]): tabs.append("🚚 Despatch - Trucks Out")
 if can(["ALL","ASSISTANT","FOREMAN","MAINTENANCE"]): tabs.append("🔧 Maintenance")
 if can(["ALL","FOREMAN","MAINTENANCE","ASSISTANT","DRYMILL","WETMILL"]): tabs.append("🛠️ Jobcards")
 if can(["ALL","FOREMAN"]): tabs.append("👷 Foreman - Today")
@@ -148,15 +157,16 @@ if "👑 Admin" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("👑 Admin - Logins + Security"); st.warning("Passwords in Secrets, NOT in code.")
         st.dataframe(pd.DataFrame([
-            {"Role":"Mill Manager","Username":"millmanager","Sees":"EVERYTHING - Admin + Smart Scheduler + Wetmill + Drymill + Stock + Sales + Invoices + Quotations + Customers + Maintenance + Jobcards + Foreman + Production + Log Yard"},
-            {"Role":"Wetmill Manager","Username":"wetmill","Sees":"Wetmill + Smart Scheduler + Jobcards + Production"},
-            {"Role":"Drymill Manager","Username":"drymill","Sees":"Drymill + Stock + Smart Scheduler + Jobcards + Production"},
-            {"Role":"Assistant Manager","Username":"assistant","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Maintenance + Jobcards + Production"},
-            {"Role":"Foreman","Username":"foreman","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Maintenance + Jobcards + Foreman Today + Production"},
+            {"Role":"Mill Manager","Username":"millmanager","Sees":"EVERYTHING - Admin + Smart Scheduler + Wetmill + Drymill + Stock + Sales + Invoices + Quotations + Customers + Despatch + Maintenance + Jobcards + Foreman + Production + Log Yard"},
+            {"Role":"Wetmill Manager","Username":"wetmill","Sees":"Wetmill LIVE + Smart Scheduler + Jobcards + Production"},
+            {"Role":"Drymill Manager","Username":"drymill","Sees":"Drymill + Stock + Smart Scheduler + Despatch + Jobcards + Production"},
+            {"Role":"Assistant Manager","Username":"assistant","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Despatch + Maintenance + Jobcards + Production"},
+            {"Role":"Foreman","Username":"foreman","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Despatch + Maintenance + Jobcards + Foreman Today + Production"},
             {"Role":"Maintenance Manager","Username":"maintenance","Sees":"Maintenance + Jobcards ONLY - Fix Machines!"},
             {"Role":"Log Yard Collector","Username":"yard","Sees":"Log Yard ONLY - Diameter + Length ONLY!"},
-            {"Role":"Sales Manager","Username":"sales","Sees":"Smart Scheduler + Stock + Sales + Invoices + Quotations + Customers"},
+            {"Role":"Sales Manager","Username":"sales","Sees":"Smart Scheduler + Stock + Sales + Invoices + Quotations + Customers + Despatch"},
         ]),use_container_width=True)
+        st.info("DATA FLOW: Log Yard -> Wetmill (LIVE) -> Kiln -> Drymill -> Stock -> Despatch -> Customer")
 if "🧠 Smart Scheduler - Demand vs Supply" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("🧠 SMART SCHEDULER - Demand vs Supply - Cut What Customers Want!")
@@ -182,7 +192,7 @@ if "🧠 Smart Scheduler - Demand vs Supply" in tabs:
             rows.append({"Size":prod,"Demand Pieces":dem,"Demand m3":vtot(prod,dem),"Stock Pieces":stk,"In Kiln Pieces":kiln,"Total Supply":supply,"SHORTAGE Pieces":shortage,"SHORTAGE m3":vtot(prod,shortage),"Action":action,"Smart Plan":plan})
         if rows: st.dataframe(pd.DataFrame(rows),use_container_width=True)
         else: st.success("No demand - All orders done!")
-        st.markdown("### 🤖 AUTO SCHEDULE - What Should Foreman Cut This Week?")
+        st.markdown("### 🤖 AUTO SCHEDULE - What Should Foreman Cut?")
         if rows:
             for r in rows:
                 if r["SHORTAGE Pieces"]>0: st.error(f"🔴 {r['Size']}: SHORT {r['SHORTAGE Pieces']} pieces = {r['SHORTAGE m3']} m3 | {r['Smart Plan']}")
@@ -206,32 +216,73 @@ if "🧠 Smart Scheduler - Demand vs Supply" in tabs:
                 if ocust:
                     nid=st.session_state.ord_c; st.session_state.ord_c+=1; st.session_state.orders.append({"id":nid,"Date":str(odate),"Customer":ocust,"Product":oprod,"Pieces":opieces,"Volume m3":ovol,"Due Date":str(odue),"Priority":oprio,"Status":"Waiting - Not Cut Yet","Created By":role})
                     if ocust not in st.session_state.customers: st.session_state.customers.append(ocust)
-                    st.success(f"Order Added! Demand {opieces} pieces!"); st.balloons(); st.rerun()
+                    st.success(f"Order Added!"); st.balloons(); st.rerun()
                 else: st.error("Type customer!")
-        st.markdown("### 🔄 CONVERT ORDER -> PRODUCTION SCHEDULE - Auto For Foreman!")
+        st.markdown("### 🔄 CONVERT ORDER -> PRODUCTION SCHEDULE")
         if st.session_state.orders:
             L("Which Order To Schedule?"); oopts=[f"#{o['id']} - {o['Customer']} - {o['Product']} - {o['Pieces']} pieces - Due {o['Due Date']} - {o['Status']}" for o in st.session_state.orders]; opick=st.selectbox("",oopts,label_visibility="collapsed",key="o_pick"); oid=int(opick.split(" - ")[0].replace("#","")); curo=next(o for o in st.session_state.orders if o["id"]==oid); st.info(f"Selected: {curo['Customer']} wants {curo['Pieces']} x {curo['Product']} = {curo['Volume m3']} m3 by {curo['Due Date']}")
             c1,c2=st.columns(2)
             with c1: L("👷 WHICH WORKER?"); sched_worker=st.text_input("",value="Sipho",label_visibility="collapsed",key="sched_worker_smart")
             with c2: L("🔧 WHICH MACHINE?"); sched_mach=st.selectbox("",mach_opts(),label_visibility="collapsed",key="sched_mach_smart")
-            if st.button("✅ AUTO-SCHEDULE THIS ORDER - For Foreman!",key="auto_sched"):
+            if st.button("✅ AUTO-SCHEDULE THIS ORDER!",key="auto_sched"):
                 st.session_state.schedule.append({"Date":str(date.today()),"Worker":sched_worker,"Shift":"Morning 06:00-14:00","Machine":sched_mach,"Task":f"Cut {curo['Product']} for {curo['Customer']} - Order #{oid}","Target Vol m3":curo["Volume m3"],"Description":f"Demand: {curo['Pieces']} pieces for {curo['Customer']} due {curo['Due Date']}"})
-                curo["Status"]="Scheduled - In Production"; st.success(f"Scheduled! {sched_worker} will cut {curo['Pieces']} for {curo['Customer']}! Check Production tab!"); st.balloons(); st.rerun()
+                curo["Status"]="Scheduled - In Production"; st.success(f"Scheduled! {sched_worker} will cut {curo['Pieces']} for {curo['Customer']}!"); st.balloons(); st.rerun()
             edit_del(st.session_state.orders,"ord",[("🔢 CORRECT Pieces","Pieces","number"),("📅 CORRECT Due Date","Due Date","text"),("✅ CORRECT Status","Status","text")])
-        st.download_button("📄 Download Smart Scheduler PDF",data=pdf("Smart Scheduler Demand vs Supply",[f"{r['Size']} | Demand {r['Demand Pieces']} | Stock {r['Stock Pieces']} | Kiln {r['In Kiln Pieces']} | Shortage {r['SHORTAGE Pieces']} | {r['Smart Plan']}" for r in rows]),file_name="smart_scheduler.pdf",mime="application/pdf",key="pdf_smart")
-if "🪵 Wetmill" in tabs:
+# === WETMILL LIVE ===
+if "🪵 Wetmill - LIVE From Log Yard" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🪵 Wetmill - Logs To Green Planks - BEFORE Kiln!"); st.info("Flow: Logs -> Wetmill (Green) -> KILN -> Recovery AFTER Kiln -> Planer -> Sales")
-        a,b,c,d=st.columns(4); a.metric("Logs In","83 Logs","40.65 m3"); b.metric("Logs Cut","65 Logs","31.20 m3"); c.metric("Green Planks","1,450 pieces","22.60 m3"); d.metric("To Kiln","1,450 pieces","22.60 m3 Green")
-        st.dataframe(pd.DataFrame([{"Batch":"SAB-001","Supplier":"Sabie Timber","Logs":25,"Volume m3":12.06,"Species":"Pine"},{"Batch":"GRS-002","Supplier":"Graskop Logs","Logs":40,"Volume m3":22.16,"Species":"Pine"},{"Batch":"MKH-003","Supplier":"Mkhuhlu Logs","Logs":18,"Volume m3":6.43,"Species":"Gum"}]),use_container_width=True)
+        ix+=1; st.subheader("🪵 Wetmill - LIVE From Log Yard - Logs To Green Planks - BEFORE Kiln!")
+        st.success("LIVE! This page reads DIRECTLY from Log Yard! Add logs in Log Yard -> Numbers here go UP automatically!")
+        st.info("Flow: Log Yard (Logs In) -> Wetmill (Cut -> Green Planks) -> Kiln -> Recovery -> Planer -> Stock -> Despatch")
+        logs_in_n=sum(x["No. Logs"] for x in st.session_state.log_intake); logs_in_v=sum(x["Total Vol m3"] for x in st.session_state.log_intake)
+        logs_cut_n=sum(x["Logs Cut"] for x in st.session_state.wetmill_logs); logs_cut_v=sum(x["Log Vol m3"] for x in st.session_state.wetmill_logs)
+        green_p=sum(x["Green Pieces Out"] for x in st.session_state.wetmill_logs); green_v=sum(x["Green Vol m3"] for x in st.session_state.wetmill_logs)
+        logs_left_n=max(0,logs_in_n-logs_cut_n); logs_left_v=round(max(0,logs_in_v-logs_cut_v),2)
+        a,b,c,d=st.columns(4); a.metric("🪵 Logs In - From Log Yard LIVE",f"{logs_in_n} Logs",f"{logs_in_v:.2f} m3"); b.metric("🪚 Logs Cut - By Wetmill",f"{logs_cut_n} Logs",f"{logs_cut_v:.2f} m3"); c.metric("🌿 Green Planks Made",f"{green_p} pieces",f"{green_v:.2f} m3"); d.metric("🪵 Logs LEFT To Cut",f"{logs_left_n} Logs",f"{logs_left_v:.2f} m3")
+        if logs_left_n<=0: st.warning("No logs left to cut! Tell Yard Man to bring more logs!")
+        else: st.success(f"You still have {logs_left_n} logs ({logs_left_v} m3) waiting to be cut!")
+        st.markdown("### 📦 Logs In - LIVE From Log Yard - This Is Where Wetmill Gets Data!")
+        st.dataframe(pd.DataFrame(st.session_state.log_intake),use_container_width=True)
+        st.markdown("### 🪚 What Wetmill Cut - Record Every Cutting!")
+        st.dataframe(pd.DataFrame(st.session_state.wetmill_logs),use_container_width=True)
+        st.markdown("### ➕ RECORD CUTTING - Cut Logs -> Green Planks!")
+        with st.form("wet_f"):
+            c1,c2=st.columns(2)
+            with c1: L("📅 DATE"); wdate=st.date_input("",value=date.today(),label_visibility="collapsed",key="w_date")
+            with c2:
+                L("🚚 WHICH LOGS? - From Log Yard!"); wsup_opts=[f"{x['Supplier']} - {x['Species']} - {x['No. Logs']} logs - {x['Total Vol m3']} m3 - {x['Date']}" for x in st.session_state.log_intake]
+                wsup_pick=st.selectbox("",wsup_opts,label_visibility="collapsed",key="w_sup_pick") if wsup_opts else st.text_input("",label_visibility="collapsed",key="w_sup_none")
+                wsup=wsup_pick.split(" - ")[0] if wsup_opts else "Unknown"
+                wspecies=wsup_pick.split(" - ")[1] if wsup_opts and " - " in wsup_pick else "Pine"
+            d1,d2=st.columns(2)
+            with d1: L("🪚 HOW MANY LOGS DID YOU CUT?"); wlogs=st.number_input("",min_value=1,value=20,label_visibility="collapsed",key="w_logs")
+            with d2: L("🔧 WHICH SAW?"); wmach=st.selectbox("",mach_opts(),label_visibility="collapsed",key="w_mach")
+            wprod=size_input("🪵 WHAT SIZE DID YOU CUT?","w_prod","38x114x3.6m")
+            e1,e2=st.columns(2)
+            with e1: L("🌿 GREEN PIECES OUT?"); wpieces=st.number_input("",min_value=0,value=420,label_visibility="collapsed",key="w_pieces")
+            with e2: L("📦 TO KILN?"); wkiln=st.selectbox("",["Yes - To Kiln 1","Yes - To Kiln 2","No - Stack In Yard","Yes - To Kiln - Not Sure Which"],label_visibility="collapsed",key="w_kiln")
+            # Estimate log vol from average log in yard
+            avg_log_vol=round(logs_in_v/logs_in_n,4) if logs_in_n>0 else 0.5
+            wlog_vol=round(wlogs*avg_log_vol,2); wgreen_vol=vtot(wprod,wpieces); wrec=round(wgreen_vol/wlog_vol*100,1) if wlog_vol>0 else 0
+            st.success(f"You cut {wlogs} logs = {wlog_vol} m3 logs -> Got {wpieces} green planks = {wgreen_vol:.2f} m3 | Recovery {wrec}% (Green / Log) - Normal is 50-70%")
+            if wlogs>logs_left_n: st.error(f"⚠️ You only have {logs_left_n} logs left! You cannot cut {wlogs} logs!")
+            L("🗣️ DESCRIPTION"); wdesc=st.text_area("",label_visibility="collapsed",key="w_desc",placeholder="e.g Cut 20 logs, 5 cracked, good straight...")
+            if st.form_submit_button("✅ SAVE CUTTING!"):
+                if wdesc and wlogs<=logs_left_n+20:
+                    st.session_state.wetmill_logs.append({"Date":str(wdate),"Supplier":wsup,"Species":wspecies,"Logs Cut":wlogs,"Log Vol m3":wlog_vol,"Machine":wmach,"Product":wprod,"Green Pieces Out":wpieces,"Green Vol m3":wgreen_vol,"Recovery %":wrec,"To Kiln":wkiln,"Description":wdesc,"Cut By":role}); st.success(f"Saved! {wlogs} logs -> {wpieces} green planks! Logs left now: {logs_left_n-wlogs}"); st.balloons(); st.rerun()
+                elif wlogs>logs_left_n: st.error(f"Too many logs! Only {logs_left_n} left!")
+                else: st.error("Write description!")
+        edit_del(st.session_state.wetmill_logs,"wet",[("🪚 CORRECT Logs Cut","Logs Cut","number"),("🌿 CORRECT Green Pieces","Green Pieces Out","number"),("🗣️ CORRECT Description","Description","text")])
+        st.download_button("📄 Download Wetmill PDF",data=pdf("Wetmill LIVE",[f"{x['Date']} | {x['Supplier']} | Cut {x['Logs Cut']} logs = {x['Log Vol m3']} m3 -> {x['Green Pieces Out']} green = {x['Green Vol m3']} m3 | {x['Recovery %']}% | {x['Description']}" for x in st.session_state.wetmill_logs]),file_name="wetmill.pdf",mime="application/pdf",key="pdf_wet")
 if "🔥 Drymill + Foreman" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("🔥 Drymill + Foreman - ALL Collections")
         sub=st.tabs(["🔥 Kiln - RECORD HERE!","♻️ Kiln Recovery - AFTER Drying","📝 Yard Counts","🤞 Fingerjoint","✨ Planer","📦 Stacks","🟤 Sawdust"])
         with sub[0]:
-            st.markdown("### 🔥 KILN - Record EVERY Load!")
+            st.markdown("### 🔥 KILN - Record EVERY Load! Data comes from Wetmill Green Planks!")
             if st.session_state.kiln_logs:
                 dfk=pd.DataFrame(st.session_state.kiln_logs); a,b,c=st.columns(3); a.metric("Loads",f"{len(dfk)}",f"{round(dfk['Vol In'].sum(),2)} m3 in"); b.metric("Out",f"{round(dfk['Vol Out'].sum(),2)} m3","Dry"); c.metric("In Kiln Now",f"{len(dfk[dfk['Status'].str.contains('In Kiln|Drying',na=False)])} loads")
+            st.info(f"Green Planks Available From Wetmill: {sum(x['Green Pieces Out'] for x in st.session_state.wetmill_logs)} pieces = {round(sum(x['Green Vol m3'] for x in st.session_state.wetmill_logs),2)} m3 - Load these into Kiln!")
             with st.form("kiln_form"):
                 c1,c2=st.columns(2)
                 with c1: L("📅 DATE IN"); k_in=st.date_input("",value=date.today(),label_visibility="collapsed",key="k_in")
@@ -248,7 +299,7 @@ if "🔥 Drymill + Foreman" in tabs:
                 with f1: L("🔢 PIECES OUT (0 if still in kiln)"); kpo=st.number_input("",min_value=0,value=790,label_visibility="collapsed",key="k_po")
                 with f2: L("💧 MOISTURE"); kmo=st.selectbox("",["12% - Dry & Ready","15% - Almost Dry","20% - Still Wet","25% - Very Wet","Not Checked Yet"],label_visibility="collapsed",key="k_mo")
                 L("✅ STATUS"); kst=st.selectbox("",["🔥 In Kiln - Still Drying","✅ Done - Out of Kiln","⏰ Loaded - Waiting"],label_visibility="collapsed",key="k_st")
-                kvi=vtot(kp,kpi); kvo=vtot(kp,kpo); st.success(f"IN {kpi} = {kvi:.2f} m3 -> OUT {kpo} = {kvo:.2f} m3 | {ktemp} | {kdays} days")
+                kvi=vtot(kp,kpi); kvo=vtot(kp,kpo); st.success(f"IN {kpi} = {kvi:.2f} m3 -> OUT {kpo} = {kvo:.2f} m3")
                 L("🗣️ DESCRIPTION"); kdesc=st.text_area("",label_visibility="collapsed",key="k_desc")
                 if st.form_submit_button("✅ SAVE KILN LOAD!"):
                     if kdesc and kk:
@@ -268,7 +319,7 @@ if "🔥 Drymill + Foreman" in tabs:
                 with h2:
                     if st.button("🗑️ DELETE KILN LOAD",key="del_k"): st.session_state.kiln_logs.pop(kix); st.success("Deleted!"); st.rerun()
         with sub[1]:
-            st.markdown("### ♻️ KILN RECOVERY - AFTER Drying! NOT Log Yard!"); st.warning("Green -> KILN -> Dry -> Recovery HERE!")
+            st.markdown("### ♻️ KILN RECOVERY - AFTER Drying!"); st.warning("Green -> KILN -> Dry -> Recovery HERE!")
             with st.form("rec_form"):
                 c1,c2=st.columns(2)
                 with c1: L("📅 DATE Kiln Finished"); rdate=st.date_input("",value=date.today(),label_visibility="collapsed",key="r_date")
@@ -276,8 +327,8 @@ if "🔥 Drymill + Foreman" in tabs:
                     L("🔥 WHICH KILN?"); rkc=st.selectbox("",kiln_opts(),label_visibility="collapsed",key="r_kc"); rk=st.text_input("",placeholder="e.g KLN-01",label_visibility="collapsed",key="r_knew") if rkc=="TYPE NEW KILN..." else rkc
                 rp=size_input("🪵 SIZE OUT OF KILN","r_prod","38x114x3.6m")
                 d1,d2=st.columns(2)
-                with d1: L("🌿 GREEN VOL IN - m3 INTO Kiln"); rg=st.number_input("",min_value=0.0,value=13.30,step=0.1,label_visibility="collapsed",key="r_green")
-                with d2: L("☀️ DRY VOL OUT - m3 OUT OF Kiln"); rd=st.number_input("",min_value=0.0,value=12.32,step=0.1,label_visibility="collapsed",key="r_dry")
+                with d1: L("🌿 GREEN VOL IN"); rg=st.number_input("",min_value=0.0,value=13.30,step=0.1,label_visibility="collapsed",key="r_green")
+                with d2: L("☀️ DRY VOL OUT"); rd=st.number_input("",min_value=0.0,value=12.32,step=0.1,label_visibility="collapsed",key="r_dry")
                 rpct=round(rd/rg*100,1) if rg>0 else 0; rloss=round(rg-rd,2); st.success(f"Recovery: {rg} -> {rd} = {rpct}% | Loss {rloss} m3")
                 L("🗣️ DESCRIPTION"); rdesc=st.text_area("",label_visibility="collapsed",key="r_desc")
                 if st.form_submit_button("✅ SAVE KILN RECOVERY!"):
@@ -294,7 +345,7 @@ if "🔥 Drymill + Foreman" in tabs:
                 with c2: yprod=size_input("🪵 SIZE COUNTED","y_prod","38x114x3.6m")
                 c3,c4=st.columns(2)
                 with c3: L("📦 WHAT IS IT?"); ywhat=st.selectbox("",["Logs","Green Planks","Dry Planks","Planed Planks","Offcuts"],label_visibility="collapsed",key="y_what")
-                with c4: L("📍 WHERE? - Type ANY!"); ywhere=st.text_input("",placeholder="Type ANY place...",label_visibility="collapsed",key="y_where")
+                with c4: L("📍 WHERE?"); ywhere=st.text_input("",placeholder="Type ANY place...",label_visibility="collapsed",key="y_where")
                 L("👀 HOW IS IT?"); yhow=st.selectbox("",["Dry & Ready","Still Wet","Damaged","In Kiln","Good & Clean","Mixed"],label_visibility="collapsed",key="y_how")
                 d1,d2=st.columns(2)
                 with d1: L("🔢 PIECES COUNTED?"); ycnt=st.number_input("",min_value=0,value=0,label_visibility="collapsed",key="y_cnt")
@@ -315,7 +366,6 @@ if "🔥 Drymill + Foreman" in tabs:
                 d1,d2=st.columns(2)
                 with d1: L("🪓 SHORTS IN"); fjin=st.number_input("",min_value=0,value=120,label_visibility="collapsed",key="fj_in")
                 with d2: L("🤞 JOINED OUT"); fjout=st.number_input("",min_value=0,value=80,label_visibility="collapsed",key="fj_out")
-                st.success(f"In {fjin} -> Out {fjout}")
                 L("🗣️ DESCRIPTION"); fjdesc=st.text_area("",label_visibility="collapsed",key="fj_desc")
                 if st.form_submit_button("✅ SAVE FINGERJOINT!"):
                     if fjdesc: st.session_state.fj_logs.append({"Date":str(fjdate),"Product":fjprod,"Shorts In Pieces":fjin,"Shorts Vol m3":round(vtot(fjprod,fjin)*0.5,2),"Joined Out Pieces":fjout,"Joined Out Vol m3":vtot(fjprod,fjout),"Description":fjdesc,"Collected By":role}); st.success("Saved!"); st.balloons(); st.rerun()
@@ -332,7 +382,6 @@ if "🔥 Drymill + Foreman" in tabs:
                 with d1: L("🌿 ROUGH IN"); plin=st.number_input("",min_value=0,value=300,label_visibility="collapsed",key="pl_in")
                 with d2: L("✨ PLANED OUT"); plout=st.number_input("",min_value=0,value=290,label_visibility="collapsed",key="pl_out")
                 L("❌ REJECTED"); plrej=st.number_input("",min_value=0,value=10,label_visibility="collapsed",key="pl_rej")
-                st.success(f"In {plin} = {vtot(plprod,plin)} m3 -> Out {plout} = {vtot(plprod,plout)} m3")
                 L("🗣️ DESCRIPTION"); pldesc=st.text_area("",label_visibility="collapsed",key="pl_desc")
                 if st.form_submit_button("✅ SAVE PLANER!"):
                     if pldesc: st.session_state.planer_logs.append({"Date":str(pldate),"Product":plprod,"Rough In Pieces":plin,"Rough Vol m3":vtot(plprod,plin),"Planed Out Pieces":plout,"Planed Out Vol m3":vtot(plprod,plout),"Rejected":plrej,"Description":pldesc,"Collected By":role}); st.success("Saved!"); st.balloons(); st.rerun()
@@ -346,7 +395,7 @@ if "🔥 Drymill + Foreman" in tabs:
                 with c1: L("📅 DATE"); sdate=st.date_input("",value=date.today(),label_visibility="collapsed",key="st_date")
                 with c2: sprod=size_input("🪵 SIZE","st_prod","38x114x3.6m")
                 d1,d2=st.columns(2)
-                with d1: L("📍 LOCATION - Type ANY!"); sloc=st.text_input("",placeholder="e.g Back Yard Near Kiln 2",label_visibility="collapsed",key="st_loc")
+                with d1: L("📍 LOCATION"); sloc=st.text_input("",placeholder="e.g Back Yard Near Kiln 2",label_visibility="collapsed",key="st_loc")
                 with d2: L("📦 HOW MANY STACKS?"); sno=st.number_input("",min_value=1,value=3,label_visibility="collapsed",key="st_no")
                 L("🔢 PIECES PER STACK"); sper=st.number_input("",min_value=1,value=400,label_visibility="collapsed",key="st_per"); stot=sno*sper; st.success(f"{sno} x {sper} = {stot} = {vtot(sprod,stot):.2f} m3")
                 L("🗣️ DESCRIPTION"); sdesc=st.text_area("",label_visibility="collapsed",key="st_desc")
@@ -403,7 +452,7 @@ if "💰 Sales" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("💰 Sales Manager Dashboard")
         dfs=pd.DataFrame(st.session_state.sales_logs); tr=dfs["Total R"].sum() if len(dfs)>0 else 0; tv=round(dfs["Volume m3"].sum(),2) if len(dfs)>0 else 0; ow=dfs[dfs["Payment"].str.contains("Credit|Owes",na=False)]["Total R"].sum() if len(dfs)>0 else 0
-        a,b,c,d=st.columns(4); a.metric("Total Sales",f"R{tr}",f"{tv} m3"); b.metric("Owing",f"R{ow}"); c.metric("Customers",f"{len(st.session_state.customers)}"); d.metric("Invoices",f"{len(st.session_state.invoices)}")
+        a,b,c,d=st.columns(4); a.metric("Total Sales",f"R{tr}",f"{tv} m3"); b.metric("Owing",f"R{ow}"); c.metric("Customers",f"{len(st.session_state.customers)}"); d.metric("Despatched",f"{len(st.session_state.despatch_logs)} trucks")
         if len(dfs)>0:
             st.markdown("### 🏆 Sales By Customer"); st.dataframe(dfs.groupby("Customer").agg({"Total R":"sum","Volume m3":"sum","Pieces":"sum"}).reset_index().sort_values("Total R",ascending=False),use_container_width=True)
             st.markdown("### 📊 ALL SALES"); st.dataframe(dfs,use_container_width=True)
@@ -518,6 +567,50 @@ if "👥 Customers" in tabs:
                     st.success("Renamed everywhere!"); st.rerun()
             with b:
                 if st.button("🗑️ DELETE CUSTOMER",key="del_cust"): st.session_state.customers.pop(cix); st.success("Deleted!"); st.rerun()
+# === DESPATCH ===
+if "🚚 Despatch - Trucks Out" in tabs:
+    with sel[ix]:
+        ix+=1; st.subheader("🚚 DESPATCH - Trucks Leaving The Mill - Final Step!")
+        st.info("Flow: Stock -> Despatch (Truck Leaves) -> Customer Signs -> Order Done! Despatch REDUCES Stock!")
+        ddf=pd.DataFrame(st.session_state.despatch_logs)
+        a,b,c,d=st.columns(4); a.metric("Total Despatched",f"{len(ddf)} trucks",f"{round(ddf['Volume m3'].sum(),2) if len(ddf)>0 else 0} m3"); b.metric("On The Road",f"{len(ddf[ddf['Status'].str.contains('Road|Loading',na=False)]) if len(ddf)>0 else 0}"); c.metric("Delivered",f"{len(ddf[ddf['Status'].str.contains('Delivered',na=False)]) if len(ddf)>0 else 0}"); d.metric("Next",f"DSP-{st.session_state.dsp_c:03d}")
+        st.dataframe(ddf,use_container_width=True)
+        st.markdown("### ➕ NEW DESPATCH - Load Truck!")
+        with st.form("dsp_f"):
+            c1,c2=st.columns(2)
+            with c1: L("📅 DATE"); dsp_date=st.date_input("",value=date.today(),label_visibility="collapsed",key="dsp_date")
+            with c2: L("👤 CUSTOMER - Type Any!"); dsp_cust=st.text_input("",placeholder="Type ANY customer...",label_visibility="collapsed",key="dsp_cust")
+            d1,d2=st.columns(2)
+            with d1: L("📋 ORDER No - Type Any!"); dsp_ord=st.text_input("",placeholder="e.g Order #1, INV-001",label_visibility="collapsed",key="dsp_ord")
+            with d2: dsp_prod=size_input("🪵 SIZE TO DESPATCH","dsp_prod","38x114x3.6m")
+            e1,e2=st.columns(2)
+            with e1: L("🔢 PIECES ON TRUCK?"); dsp_pieces=st.number_input("",min_value=1,value=200,label_visibility="collapsed",key="dsp_pieces")
+            with e2: L("🚚 TRUCK REG - Type Any!"); dsp_truck=st.text_input("",placeholder="e.g JXY 123 MP",label_visibility="collapsed",key="dsp_truck")
+            f1,f2=st.columns(2)
+            with f1: L("👨 DRIVER NAME"); dsp_driver=st.text_input("",placeholder="e.g Thabo Mokoena",label_visibility="collapsed",key="dsp_driver")
+            with f2: L("📱 DRIVER PHONE"); dsp_phone=st.text_input("",placeholder="e.g 082 123 4567",label_visibility="collapsed",key="dsp_phone")
+            g1,g2=st.columns(2)
+            with g1: L("👷 LOADED BY"); dsp_loaded=st.text_input("",value=role,label_visibility="collapsed",key="dsp_loaded")
+            with g2: L("✅ STATUS"); dsp_status=st.selectbox("",["Loading Now - Not Left Yet","On Truck - On The Road","Delivered - Signed","Delivered - Not Signed"],label_visibility="collapsed",key="dsp_status")
+            L("🗣️ NOTES"); dsp_notes=st.text_area("",label_visibility="collapsed",key="dsp_notes",placeholder="e.g Left 09:00, ETA 11:00...")
+            dsp_vol=vtot(dsp_prod,dsp_pieces); dsp_no=f"DSP-{st.session_state.dsp_c:03d}"; stk=stock_of(dsp_prod)
+            if dsp_pieces>stk: st.error(f"⚠️ NOT ENOUGH STOCK! Want {dsp_pieces}, Have {stk} in Stock for {dsp_prod}!")
+            else: st.success(f"{dsp_no}: {dsp_pieces} = {dsp_vol:.2f} m3 to {dsp_cust} on {dsp_truck} - Driver {dsp_driver} | Stock left after: {stk-dsp_pieces}")
+            if st.form_submit_button("✅ DESPATCH TRUCK!"):
+                if dsp_cust and dsp_truck and dsp_driver:
+                    if dsp_pieces>stk: st.error("Not enough stock! Check Stock tab!")
+                    else:
+                        st.session_state.despatch_logs.append({"Despatch No":dsp_no,"Date":str(dsp_date),"Customer":dsp_cust,"Order No":dsp_ord,"Product":dsp_prod,"Pieces":dsp_pieces,"Volume m3":dsp_vol,"Truck Reg":dsp_truck,"Driver":dsp_driver,"Driver Phone":dsp_phone,"Loaded By":dsp_loaded,"Status":dsp_status,"Notes":dsp_notes,"Created By":role}); st.session_state.dsp_c+=1
+                        for p in st.session_state.products:
+                            if p["Product"]==dsp_prod: p["Stock (pieces)"]-=dsp_pieces
+                        if dsp_cust not in st.session_state.customers: st.session_state.customers.append(dsp_cust)
+                        st.success(f"DESPATCHED! {dsp_no} left! Stock reduced!"); st.balloons(); st.rerun()
+                else: st.error("Fill Customer + Truck + Driver!")
+        if st.session_state.despatch_logs:
+            L("Which Despatch To Print / Edit?"); dsp_ix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_ix"); curd=st.session_state.despatch_logs[dsp_ix]; st.info(f"{curd['Despatch No']} - {curd['Customer']} - {curd['Pieces']} pieces on {curd['Truck Reg']} - {curd['Status']}")
+            st.download_button("📄 Download Despatch Note PDF",data=desp_pdf(curd),file_name=f"{curd['Despatch No']}.pdf",mime="application/pdf",key=f"pdf_dsp_{dsp_ix}")
+            edit_del(st.session_state.despatch_logs,"dsp",[("🚚 CORRECT Truck Reg","Truck Reg","text"),("👨 CORRECT Driver","Driver","text"),("✅ CORRECT Status","Status","text")])
+        st.download_button("📄 Download ALL Despatch PDF",data=pdf("Despatch ALL",[f"{x['Despatch No']} | {x['Date']} | {x['Customer']} | {x['Product']} | {x['Pieces']} = {x['Volume m3']} m3 | Truck {x['Truck Reg']} Driver {x['Driver']} | {x['Status']}" for x in st.session_state.despatch_logs]),file_name="despatch_ALL.pdf",mime="application/pdf",key="pdf_dsp_all")
 if "🔧 Maintenance" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("🔧 Maintenance - Machines By Code - Edit/Delete ALL!")
@@ -525,7 +618,7 @@ if "🔧 Maintenance" in tabs:
         if ov: st.error(f"🚨 {len(ov)} MACHINES OVERDUE!")
         a,b,c=st.columns(3); a.metric("Machines",f"{len(st.session_state.machines)}"); b.metric("Overdue",f"{len(ov)}"); c.metric("Good",f"{len([m for m in st.session_state.machines if m['Status']=='Good'])}")
         dfm=pd.DataFrame(st.session_state.machines); dfm["Days Overdue"]=dfm["Next Due"].apply(lambda x: max(0,overdue(x))); st.dataframe(dfm,use_container_width=True)
-        st.markdown("### ➕ ADD NEW MACHINE - Type ANY Code / Name!")
+        st.markdown("### ➕ ADD NEW MACHINE")
         with st.form("add_mach"):
             c1,c2,c3=st.columns(3)
             with c1: L("🏷️ CODE - Type Any!"); ncode=st.text_input("",label_visibility="collapsed",key="ncode",placeholder="e.g BS-99")
@@ -613,7 +706,6 @@ if "🛠️ Jobcards" in tabs:
             with b:
                 if st.button("🗑️ DELETE THIS JOBCARD",key="del_jc"):
                     st.session_state.jobcards=[x for x in st.session_state.jobcards if x["id"]!=jid]; st.success("Deleted!"); st.rerun()
-        st.download_button("📄 Download Jobcards PDF",data=pdf("Jobcards ALL",[f"#{x['id']} | {x['Date']} | {x['Requested By']} | {x['Machine']} | {x['Title']} | {x['Status']}" for x in st.session_state.jobcards]),file_name="jobcards_ALL.pdf",mime="application/pdf",key="pdf_jc")
 if "👷 Foreman - Today" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("👷 Foreman - Today's Work!")
@@ -622,14 +714,14 @@ if "👷 Foreman - Today" in tabs:
         st.markdown("### 👷 Today's Schedule"); st.dataframe(pd.DataFrame(st.session_state.schedule) if st.session_state.schedule else pd.DataFrame([{"Info":"No schedule - Go to Production / Smart Scheduler!"}]),use_container_width=True)
         st.markdown("### 🚨 Today's Jobcards"); st.dataframe(pd.DataFrame(st.session_state.jobcards),use_container_width=True)
         st.markdown("### 🔥 Kiln Today"); st.dataframe(pd.DataFrame(st.session_state.kiln_logs),use_container_width=True)
-        st.markdown("### 📋 Today's Demand - From Smart Scheduler"); st.dataframe(pd.DataFrame(st.session_state.orders),use_container_width=True)
-        if st.button("✅ Report Day Done - Foreman"): st.success(f"Day reported! Target {tt} m3, {oj} jobcards open, {ki} in kiln!"); st.balloons()
+        st.markdown("### 📋 Today's Demand + Despatch"); st.dataframe(pd.DataFrame(st.session_state.orders),use_container_width=True); st.dataframe(pd.DataFrame(st.session_state.despatch_logs),use_container_width=True)
+        if st.button("✅ Report Day Done - Foreman"): st.success(f"Day reported!"); st.balloons()
 if "🏭 Production" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("🏭 Production - Schedule Workers - Edit/Delete ALL!")
         tt2=round(sum(x.get('Target Vol m3',0) for x in st.session_state.schedule),2)
         a,b,c=st.columns(3); a.metric("Target",f"{tt2} m3",f"{len(st.session_state.schedule)} workers"); b.metric("Workers",f"{len(st.session_state.schedule)}"); c.metric("Open Jobcards",f"{len([x for x in st.session_state.jobcards if 'OPEN' in x['Status'] or 'PROGRESS' in x['Status']])}")
-        st.markdown("### 📊 ALL Production Schedule - From Smart Scheduler + Manual"); st.dataframe(pd.DataFrame(st.session_state.schedule) if st.session_state.schedule else pd.DataFrame([{"Info":"No schedule yet"}]),use_container_width=True)
+        st.markdown("### 📊 ALL Production Schedule"); st.dataframe(pd.DataFrame(st.session_state.schedule) if st.session_state.schedule else pd.DataFrame([{"Info":"No schedule yet"}]),use_container_width=True)
         st.markdown("### ➕ SCHEDULE WORKER - Type ANY!")
         with st.form("sched_f"):
             c1,c2=st.columns(2)
@@ -651,7 +743,7 @@ if "🏭 Production" in tabs:
         if st.session_state.schedule: edit_del(st.session_state.schedule,"sched",[("👷 CORRECT Worker","Worker","text"),("🛠️ CORRECT Task","Task","text"),("🗣️ CORRECT Description","Description","text")])
 if "🪵 Log Yard" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🪵 Log Yard - DIAMETER + LENGTH ONLY"); st.success("Yard Man! ONLY: Measure LENGTH + DIAMETER!")
+        ix+=1; st.subheader("🪵 Log Yard - DIAMETER + LENGTH ONLY - SOURCE FOR WETMILL!"); st.success("Yard Man! ONLY: Measure LENGTH + DIAMETER! Wetmill reads from YOU LIVE!")
         with st.form("log_f"):
             c1,c2=st.columns(2)
             with c1: L("📅 DATE"); ldate=st.date_input("",value=date.today(),label_visibility="collapsed",key="log_date")
@@ -662,12 +754,13 @@ if "🪵 Log Yard" in tabs:
             e1,e2=st.columns(2)
             with e1: L("📏 LENGTH (m)"); ll=st.number_input("",min_value=0.0,value=6.0,step=0.1,label_visibility="collapsed",key="log_len")
             with e2: L("⭕ DIAMETER (cm)"); ld=st.number_input("",min_value=0.0,value=32.0,step=1.0,label_visibility="collapsed",key="log_diam")
-            vo=logv(ld,ll); vtotl=round(vo*ln,2); st.success(f"1 log = {vo} m3 | {ln} logs = {vtotl} m3 TOTAL!")
+            vo=logv(ld,ll); vtotl=round(vo*ln,2); st.success(f"1 log = {vo} m3 | {ln} logs = {vtotl} m3 TOTAL! Wetmill will see this!")
             L("🗣️ DESCRIPTION"); ldesc=st.text_area("",label_visibility="collapsed",key="log_desc",placeholder="e.g Truck arrived 08:00...")
             if st.form_submit_button("✅ SAVE LOG INTAKE!"):
-                if ldesc and lsup: st.session_state.log_intake.append({"Date":str(ldate),"Supplier":lsup,"Species":lsp,"No. Logs":ln,"Length m":ll,"Avg Diameter cm":ld,"Vol per Log m3":vo,"Total Vol m3":vtotl,"Description":ldesc,"Collected By":role}); st.success("Saved!"); st.balloons(); st.rerun()
+                if ldesc and lsup: st.session_state.log_intake.append({"Date":str(ldate),"Supplier":lsup,"Species":lsp,"No. Logs":ln,"Length m":ll,"Avg Diameter cm":ld,"Vol per Log m3":vo,"Total Vol m3":vtotl,"Description":ldesc,"Collected By":role}); st.success("Saved! Wetmill now sees these logs!"); st.balloons(); st.rerun()
                 else: st.error("Fill Supplier + Description!")
         st.dataframe(pd.DataFrame(st.session_state.log_intake),use_container_width=True)
         st.metric("TOTAL LOGS",f"{sum(x['Total Vol m3'] for x in st.session_state.log_intake):.2f} m3",f"{sum(x['No. Logs'] for x in st.session_state.log_intake)} logs")
+        st.info(f"Wetmill has cut {sum(x['Logs Cut'] for x in st.session_state.wetmill_logs)} logs, so {max(0,sum(x['No. Logs'] for x in st.session_state.log_intake)-sum(x['Logs Cut'] for x in st.session_state.wetmill_logs))} logs left to cut!")
         if st.session_state.log_intake: edit_del(st.session_state.log_intake,"log",[("📏 CORRECT Length","Length m","number"),("⭕ CORRECT Diameter","Avg Diameter cm","number"),("🔢 CORRECT No. Logs","No. Logs","number"),("🗣️ CORRECT Description","Description","text")])
-st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Smart Scheduler Demand vs Supply + Kiln + Jobcards!</p>",unsafe_allow_html=True)
+st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Live Wetmill + Despatch + Smart Scheduler!</p>",unsafe_allow_html=True)
