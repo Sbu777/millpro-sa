@@ -2,6 +2,19 @@ import streamlit as st
 import pandas as pd
 import io
 from datetime import datetime, date
+from supabase import create_client
+
+# Put these in Streamlit Secrets - NEVER in code!
+SUPABASE_URL = st.secrets.get("SUPABASE_URL", "")
+SUPABASE_KEY = st.secrets.get("SUPABASE_KEY", "")
+supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+def load_products():
+    res = supabase.table("products").select("*").execute()
+    return res.data
+
+def save_product(p):
+    supabase.table("products").insert(p).execute()
 
 st.set_page_config(page_title="MillPro SA - From Log To Money", layout="wide")
 
