@@ -1,10 +1,8 @@
-# MillPro SA - YOUR ORIGINAL CLEAN - + ONLY Grades + VAT + Beautiful PDF - NOTHING ELSE CHANGED
+# MillPro SA - YOUR ORIGINAL CLEAN - + ONLY Grades + VAT + Beautiful PDF + DUPLICATE KEY FIX
 import streamlit as st, pandas as pd, re, math, hashlib, os, io
 from fpdf import FPDF
 from datetime import date, datetime, timedelta
 st.set_page_config(page_title="MillPro SA - Smart Scheduler", layout="wide")
-
-# --- ONLY 3 ADDS: GRADES + VAT + COMPANY ---
 GRADES = ["S7", "S5", "XXXXX"]
 GRADE_DESC = {"S7": "S7 - Strong Structural", "S5": "S5 - Standard Structural", "XXXXX": "XXXXX - Utility / Non-Structural"}
 VAT_RATE = 0.15
@@ -18,7 +16,6 @@ def calc_vat(total_incl):
     sub = round(total_incl / (1 + VAT_RATE), 2)
     vat = round(total_incl - sub, 2)
     return sub, vat
-
 def get_secret(k,d=""):
     try: return st.secrets.get(k,d)
     except: return d
@@ -44,8 +41,6 @@ def pdf(title,rows):
     p=FPDF(); p.set_auto_page_break(auto=True,margin=15); p.add_page(); p.set_font("Arial","B",16); p.cell(0,10,clean(f"MillPro SA - {title}"),new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","",10)
     for r in rows: p.multi_cell(w=190,h=7,text=clean(r),new_x="LMARGIN",new_y="NEXT")
     return bytes(p.output())
-
-# --- BEAUTIFUL PDF - ONLY THIS FUNCTION IS NEW - LOGO BUG FIXED ---
 def beautiful_pdf(doc_type, inv):
     try:
         from reportlab.lib.pagesizes import A4
@@ -113,7 +108,6 @@ def beautiful_pdf(doc_type, inv):
     story.append(Spacer(1, 4*mm))
     story.append(Paragraph("Thank you! - MillPro SA - From Log To Money", ParagraphStyle('Th', parent=small, alignment=TA_CENTER, textColor=colors.HexColor('#FF8F00'), fontSize=11)))
     doc.build(story); buf.seek(0); return buf.getvalue()
-
 def inv_pdf(inv):
     b = beautiful_pdf("TAX INVOICE", inv)
     if b: return b
@@ -126,7 +120,6 @@ def desp_pdf(d):
     b = beautiful_pdf("DESPATCH NOTE", d)
     if b: return b
     p=FPDF(); p.add_page(); p.set_font("Arial","B",20); p.cell(0,12,"MillPro SA - DESPATCH NOTE",new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","",11); p.cell(0,8,clean(f"Despatch: {d['Despatch No']} Date: {d['Date']} Customer: {d['Customer']}"),new_x="LMARGIN",new_y="NEXT"); p.cell(0,8,clean(f"Product: {d['Product']} Grade: {d.get('Grade','S5')} Pieces: {d['Pieces']} = {d['Volume m3']} m3 Truck: {d['Truck Reg']} Driver: {d['Driver']}"),new_x="LMARGIN",new_y="NEXT"); p.set_font("Arial","B",14); p.cell(0,10,clean(f"Status: {d['Status']}"),new_x="LMARGIN",new_y="NEXT"); return bytes(p.output())
-
 if "user" not in st.session_state: st.session_state.user=None
 if "attempts" not in st.session_state: st.session_state.attempts=0
 if not st.session_state.user:
@@ -147,7 +140,6 @@ with c1: st.markdown(f"### 🪵 MillPro SA | {role} - {user}")
 with c2:
     if st.button("Logout"): st.session_state.user=None; st.rerun()
 if "customers" not in st.session_state: st.session_state.customers=["Mkhuhlu Hardware","Sabie Builders","Walk-in","Bushbuckridge Builder","Graskop Builders","Nelspruit Timber World","Hazyview Hardware","White River Builders","Lydenburg Lumber","Mkhondo Builders","Sabie Hardware","Thulamahashe Builders"]
-# --- STOCK - ONLY CHANGE: ADDED GRADE TO EACH PRODUCT ---
 if "products" not in st.session_state: st.session_state.products=[{"Product":"38x114x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":400,"Price per piece R":95,"Status":"In Stock"},{"Product":"38x114x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":840,"Price per piece R":85,"Status":"In Stock"},{"Product":"38x114x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":300,"Price per piece R":45,"Status":"In Stock"},{"Product":"38x114x6.0m","Grade":"S7","Timber":"Pine","Stock (pieces)":150,"Price per piece R":165,"Status":"In Stock"},{"Product":"38x114x6.0m","Grade":"S5","Timber":"Pine","Stock (pieces)":170,"Price per piece R":145,"Status":"In Stock"},{"Product":"38x114x6.0m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":100,"Price per piece R":80,"Status":"In Stock"},{"Product":"50x76x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":300,"Price per piece R":75,"Status":"In Stock"},{"Product":"50x76x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":560,"Price per piece R":65,"Status":"In Stock"},{"Product":"50x76x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":200,"Price per piece R":35,"Status":"In Stock"},{"Product":"50x152x6.0m","Grade":"S7","Timber":"Pine","Stock (pieces)":50,"Price per piece R":210,"Status":"Low"},{"Product":"50x152x6.0m","Grade":"S5","Timber":"Pine","Stock (pieces)":45,"Price per piece R":185,"Status":"Low"},{"Product":"50x152x6.0m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":60,"Price per piece R":105,"Status":"Low"},{"Product":"76x76x3.0m","Grade":"S5","Timber":"Gum","Stock (pieces)":210,"Price per piece R":120,"Status":"In Stock"},{"Product":"76x76x3.0m","Grade":"XXXXX","Timber":"Gum","Stock (pieces)":80,"Price per piece R":60,"Status":"Low"},{"Product":"38x152x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":200,"Price per piece R":110,"Status":"In Stock"},{"Product":"38x152x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":280,"Price per piece R":95,"Status":"In Stock"},{"Product":"38x152x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":150,"Price per piece R":55,"Status":"In Stock"},{"Product":"25x100x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":640,"Price per piece R":48,"Status":"In Stock"},{"Product":"100x100x3.0m","Grade":"S5","Timber":"Gum","Stock (pieces)":60,"Price per piece R":155,"Status":"Low"}]
 if "machines" not in st.session_state: st.session_state.machines=[{"Machine":"Band Saw 1","Code":"BS-01","Status":"Good","Last Service":"2026-08-01","Next Due":"2026-09-01","Cost":850},{"Machine":"Band Saw 2","Code":"BS-02","Status":"Blade Dull","Last Service":"2026-07-20","Next Due":"2026-08-10","Cost":850},{"Machine":"Band Saw 3","Code":"BS-03","Status":"Good","Last Service":"2026-08-05","Next Due":"2026-09-05","Cost":850},{"Machine":"Edger","Code":"EDG-01","Status":"Good","Last Service":"2026-08-03","Next Due":"2026-09-03","Cost":400},{"Machine":"Planer","Code":"PLN-01","Status":"Broken","Last Service":"2026-07-15","Next Due":"2026-08-01","Cost":2400},{"Machine":"Kiln 1","Code":"KLN-01","Status":"Drying","Last Service":"2026-07-25","Next Due":"2026-08-25","Cost":0},{"Machine":"Kiln 2","Code":"KLN-02","Status":"Drying","Last Service":"2026-07-25","Next Due":"2026-08-25","Cost":0},{"Machine":"Forklift","Code":"FLT-01","Status":"Good","Last Service":"2026-07-28","Next Due":"2026-08-28","Cost":1200}]
 if "kiln_logs" not in st.session_state: st.session_state.kiln_logs=[{"id":1,"Date In":"2026-08-04","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Grade":"S5","Pieces In":800,"Vol In":12.48,"Temp":"65C","Days":5,"Date Out":"2026-08-09","Pieces Out":790,"Vol Out":12.32,"Moisture":"12% - Dry","Status":"Done - Out","Description":"800 in, 790 out, 10 cracked","Created By":"Drymill Manager"},{"id":2,"Date In":"2026-08-06","Kiln":"KLN-02 - Kiln 2","Product":"50x76x3.6m","Grade":"S5","Pieces In":950,"Vol In":13.03,"Temp":"68C","Days":6,"Date Out":"2026-08-12","Pieces Out":0,"Vol Out":0,"Moisture":"20% - Still Wet","Status":"In Kiln - Still Drying","Description":"Loaded 950, drying","Created By":"Drymill Manager"},{"id":3,"Date In":"2026-08-07","Kiln":"KLN-01 - Kiln 1","Product":"38x152x3.6m","Grade":"S5","Pieces In":600,"Vol In":12.48,"Temp":"62C","Days":4,"Date Out":"2026-08-11","Pieces Out":0,"Vol Out":0,"Moisture":"18% - Almost Dry","Status":"In Kiln - Still Drying","Description":"600 loaded for Mkhuhlu order","Created By":"Foreman"}]
@@ -157,7 +149,6 @@ if "maint_logs" not in st.session_state: st.session_state.maint_logs=[{"Date":"2
 if "maint_due" not in st.session_state: st.session_state.maint_due=[{"Date":"2026-08-01","Machine":"BS-02 - Band Saw 2","Task":"Change blade + bearings","Due Date":"2026-08-10","Description":"Blade due, bearings noisy","Status":"OVERDUE","Created By":"Foreman"}]
 if "schedule" not in st.session_state: st.session_state.schedule=[{"Date":str(date.today()),"Worker":"Sipho","Shift":"Morning 06:00-14:00","Machine":"BS-01 - Band Saw 1","Task":"Cut 38x114 for Mkhuhlu","Target Vol m3":6.24,"Description":"Cut Pine for Mkhuhlu - 400 planks"}]
 if "yard_logs" not in st.session_state: st.session_state.yard_logs=[{"Date":"2026-08-05","Product":"38x114x3.6m","Grade":"S5","Counted Pieces":1240,"Volume m3":19.34,"Sold Pieces":50,"Sold Vol m3":0.78,"Description":"Back Yard - Dry Planks","Collected By":"Log Yard Collector"}]
-# --- SALES / INVOICES / QUOTES - ONLY ADDED GRADE + VAT ---
 if "sales_logs" not in st.session_state: st.session_state.sales_logs=[{"Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Subtotal":14782.61,"VAT":2217.39,"Total R":17000,"Payment":"Credit - Owes","Sold By":"Sales Manager"},{"Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Grade":"S5","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Subtotal":19782.61,"VAT":2967.39,"Total R":22750,"Payment":"Cash","Sold By":"Sales Manager"}]
 if "invoices" not in st.session_state: st.session_state.invoices=[{"Invoice No":"INV-001","Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Subtotal":14782.61,"VAT":2217.39,"Total R":17000,"Payment":"Credit - Owes","Status":"Unpaid - Owes","Created By":"Sales Manager"},{"Invoice No":"INV-002","Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Grade":"S5","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Subtotal":19782.61,"VAT":2967.39,"Total R":22750,"Payment":"Cash","Status":"Paid","Created By":"Sales Manager"}]
 if "quotes" not in st.session_state: st.session_state.quotes=[{"Quote No":"QT-001","Date":"2026-08-06","Customer":"Graskop Builders","Product":"38x114x3.6m","Grade":"S5","Pieces":100,"Volume m3":1.56,"Price/piece R":88,"Subtotal":7652.17,"VAT":1147.83,"Total R":8800,"Valid Until":"2026-08-20","Status":"Sent - Waiting","Notes":"Delivery to Graskop","Created By":"Sales Manager"},{"Quote No":"QT-002","Date":"2026-08-08","Customer":"Nelspruit Timber World","Product":"50x152x6.0m","Grade":"S5","Pieces":200,"Volume m3":9.12,"Price/piece R":185,"Subtotal":32173.91,"VAT":4826.09,"Total R":37000,"Valid Until":"2026-08-25","Status":"Sent - Waiting","Notes":"Big order, needs kiln","Created By":"Sales Manager"}]
@@ -212,10 +203,11 @@ def kiln_in_of(pn):
     for k in st.session_state.kiln_logs:
         if k["Product"]==pn and ("In Kiln" in k["Status"] or "Drying" in k["Status"]): tot+=k["Pieces In"]
     return tot
+# --- FIXED edit_del - UNIQUE KEYS WITH edit_ PREFIX SO NO DUPLICATE ---
 def edit_del(lst,prefix,fields):
     if not lst: st.info("No records yet."); return
     L("✏️ EDIT / 🗑️ DELETE - All Data Can Be Edited!")
-    ix=st.number_input("",min_value=0,max_value=len(lst)-1,value=0,label_visibility="collapsed",key=f"{prefix}_ix")
+    ix=st.number_input("",min_value=0,max_value=len(lst)-1,value=0,label_visibility="collapsed",key=f"edit_{prefix}_ix")
     cur=lst[ix]; st.info(f"Row {ix}: {str(cur)[:180]}")
     vals={}; cols=st.columns(2)
     for i,(lab,f,typ) in enumerate(fields):
@@ -224,15 +216,15 @@ def edit_del(lst,prefix,fields):
             if typ=="number":
                 try: dv=float(cur.get(f,0))
                 except: dv=0
-                vals[f]=st.number_input("",value=dv,label_visibility="collapsed",key=f"{prefix}_{f}_{ix}")
-            else: vals[f]=st.text_input("",value=str(cur.get(f,'')),label_visibility="collapsed",key=f"{prefix}_{f}_{ix}")
+                vals[f]=st.number_input("",value=dv,label_visibility="collapsed",key=f"edit_{prefix}_{f}_{ix}")
+            else: vals[f]=st.text_input("",value=str(cur.get(f,'')),label_visibility="collapsed",key=f"edit_{prefix}_{f}_{ix}")
     a,b=st.columns(2)
     with a:
-        if st.button("✅ SAVE EDIT",key=f"{prefix}_save"):
+        if st.button("✅ SAVE EDIT",key=f"edit_{prefix}_save"):
             for f,v in vals.items(): lst[ix][f]=v
             st.success("Edited!"); st.rerun()
     with b:
-        if st.button("🗑️ DELETE THIS ROW",key=f"{prefix}_del"): lst.pop(ix); st.success("Deleted!"); st.rerun()
+        if st.button("🗑️ DELETE THIS ROW",key=f"edit_{prefix}_del"): lst.pop(ix); st.success("Deleted!"); st.rerun()
 tabs=[]
 if can(["ALL"]): tabs.append("👑 Admin")
 if can(["ALL","SALES","FOREMAN","ASSISTANT","WETMILL","DRYMILL"]): tabs.append("🧠 Smart Scheduler - Demand vs Supply")
@@ -711,7 +703,7 @@ if "🚚 Despatch - Trucks Out" in tabs:
                     st.session_state.despatch_logs.append(nd); st.success(f"Despatch {dno} created!"); st.balloons(); st.rerun()
                 else: st.error("Fill Truck + Driver!")
         if st.session_state.despatch_logs:
-            L("Which Despatch To Print?"); dix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_ix"); curd=st.session_state.despatch_logs[dix]; st.download_button("📄 Download Despatch PDF - Beautiful",data=desp_pdf(curd),file_name=f"{curd['Despatch No']}.pdf",mime="application/pdf",key=f"pdf_dsp_{dix}")
+            L("Which Despatch To Print?"); dix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_print_ix"); curd=st.session_state.despatch_logs[dix]; st.download_button("📄 Download Despatch PDF - Beautiful",data=desp_pdf(curd),file_name=f"{curd['Despatch No']}.pdf",mime="application/pdf",key=f"pdf_dsp_{dix}")
             edit_del(st.session_state.despatch_logs,"dsp",[("🔢 CORRECT Pieces","Pieces","number"),("✅ CORRECT Status","Status","text"),("🚚 CORRECT Truck","Truck Reg","text")])
 if "🔧 Maintenance" in tabs:
     with sel[ix]:
