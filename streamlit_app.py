@@ -1,4 +1,4 @@
-# MillPro SA - ALL FULL VERSION - MULTI-PRODUCT CART + SUPABASE FOREVER + TOP-UP + CATALOGUE FILTER + STOCK GUARD + GRADES + VAT + BEAUTIFUL MULTI-LINE PDF
+# MillPro SA - ALL FULL VERSION - FIXED KeyError + MULTI-PRODUCT CART + SUPABASE FOREVER + TOP-UP + CATALOGUE FILTER + STOCK GUARD + GRADES + VAT + BEAUTIFUL MULTI-LINE PDF
 import streamlit as st, pandas as pd, re, math, hashlib, os, io, json
 from fpdf import FPDF
 from datetime import date, datetime, timedelta
@@ -250,10 +250,9 @@ if "kiln_c" not in st.session_state: st.session_state.kiln_c=4
 if "rec_c" not in st.session_state: st.session_state.rec_c=2
 if "ord_c" not in st.session_state: st.session_state.ord_c=4
 if "dsp_c" not in st.session_state: st.session_state.dsp_c=3
-if "inv_cart" not in st.session_state: st.session_state.inv_cart=[]
-if "qt_cart" not in st.session_state: st.session_state.qt_cart=[]
-if "sale_cart" not in st.session_state: st.session_state.sale_cart=[]
-if "dsp_cart" not in st.session_state: st.session_state.dsp_cart=[]
+# === FIXED: ALL CARTS INIT - INCLUDING sale_cart_tmp_order THAT CAUSED KeyError ===
+for _ck in ["inv_cart","qt_cart","sale_cart","dsp_cart","sale_cart_tmp_order","ord_cart"]:
+    if _ck not in st.session_state: st.session_state[_ck]=[]
 def can(a): return dept=="ALL" or dept in a
 def prod_vol():
     o=[]
@@ -349,6 +348,8 @@ def cust_picker(label, key):
         return v.strip()
     return ch
 def cart_ui(cart_key, prod_key, grade_key, qty_key, price_key, add_btn_key):
+    # === FIXED KeyError: AUTO-CREATE CART IF MISSING - NEVER CRASH AGAIN ===
+    if cart_key not in st.session_state: st.session_state[cart_key]=[]
     cart = st.session_state[cart_key]
     prod = size_input("🪵 SIZE", prod_key, "38x114x3.6m")
     grade = grade_input(grade_key)
@@ -411,8 +412,7 @@ if "🧠 Smart Scheduler - Demand vs Supply" in tabs:
         demand={}
         for o in st.session_state.orders:
             if "Waiting" in str(o.get("Status","")) or "Kiln" in str(o.get("Status","")):
-                # Orders may be multi-product now
-                if o.get("Items"): 
+                if o.get("Items"):
                     for itm in o["Items"]: demand[itm["Product"]]=demand.get(itm["Product"],0)+int(float(itm["Pieces"]))
                 else: demand[o["Product"]]=demand.get(o["Product"],0)+int(float(o["Pieces"]))
         for q in st.session_state.quotes:
@@ -442,18 +442,18 @@ if "🧠 Smart Scheduler - Demand vs Supply" in tabs:
         st.dataframe(pd.DataFrame(odisp),use_container_width=True)
         st.markdown("### ➕ ADD NEW DEMAND - New Customer Order! (CART - Many Products!)")
         ocust = cust_picker("CUSTOMER", "o_cust")
-        ct, cv, cs, cvat = cart_ui("sale_cart_tmp_order", "o_prod", "o_grade", "o_pieces", "o_up", "o_add_cart")
-        # Use a separate cart for orders - reuse sale_cart logic but simple: we use cart_ui with temp key, then on submit use that cart
+        # FIXED: Use ord_cart which is now guaranteed to exist, not sale_cart_tmp_order
+        ct, cv, cs, cvat = cart_ui("ord_cart", "o_prod", "o_grade", "o_pieces", "o_up", "o_add_cart")
         L("📅 DUE DATE"); odue=st.date_input("",value=date.today()+timedelta(days=3),label_visibility="collapsed",key="o_due")
         L("⚠️ PRIORITY"); oprio=st.selectbox("",["URGENT - Due in 2 days!","Medium - Due in 7 days","Low - Due in 14 days"],label_visibility="collapsed",key="o_prio")
         if st.button("✅ ADD ORDER - DEMAND!"):
-            cart = st.session_state.get("sale_cart_tmp_order",[])
+            cart = st.session_state.get("ord_cart",[])
             if ocust and cart:
                 nid=st.session_state.ord_c; st.session_state.ord_c+=1
                 nd={}; nd["id"]=nid; nd["Date"]=str(date.today()); nd["Customer"]=ocust; nd["Product"]=cart[0]['Product']; nd["Grade"]=cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in cart]); nd["Volume m3"]=cv; nd["Due Date"]=str(odue); nd["Priority"]=oprio; nd["Status"]="Waiting - Not Cut Yet"; nd["Created By"]=role; nd["Items"]=list(cart)
                 st.session_state.orders.append(nd)
                 if ocust not in st.session_state.customers: st.session_state.customers.append(ocust)
-                st.session_state["sale_cart_tmp_order"]=[]
+                st.session_state["ord_cart"]=[]
                 save_all(); st.success("Order Added + Saved to Supabase!"); st.balloons(); st.rerun()
             else: st.error("Pick customer + Add products to cart!")
         edit_del(st.session_state.orders,"ord",[("🔢 CORRECT Pieces","Pieces","number"),("📅 CORRECT Due Date","Due Date","text"),("✅ CORRECT Status","Status","text")])
@@ -933,4 +933,4 @@ if "🪵 Log Yard" in tabs:
                     st.session_state.log_intake.append(nd); save_all(); st.success("Saved! Wetmill will see this LIVE! + Supabase!"); st.balloons(); st.rerun()
                 else: st.error("Fill Supplier + Description!")
         edit_del(st.session_state.log_intake,"log",[("🪵 CORRECT No. Logs","No. Logs","number"),("🗣️ CORRECT Description","Description","text")])
-st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Grades S7 / S5 / XXXXX - VAT 15% - STOCK GUARD ON - SUPABASE FOREVER ☁️ - MULTI-PRODUCT CART 🛒 - SAWMILL CATALOGUE FILTER</p>",unsafe_allow_html=True)
+st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Grades S7 / S5 / XXXXX - VAT 15% - STOCK GUARD ON - SUPABASE FOREVER ☁️ - MULTI-PRODUCT CART 🛒 - SAWMILL CATALOGUE FILTER - FIXED KeyError ✅</p>",unsafe_allow_html=True)
