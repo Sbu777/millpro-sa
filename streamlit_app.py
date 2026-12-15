@@ -792,41 +792,73 @@ if "👥 Customers" in tabs:
             else: st.error("Type name!")
 if "🚚 Despatch" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🚚 Despatch - MULTI-PRODUCT CART! + STOCK GUARD + SUPABASE!")
-        if len(st.session_state.despatch_logs)>0:
-            ddisp=[]
-            for d in st.session_state.despatch_logs:
-                if d.get("Items"): ddisp.append({"Despatch No":d["Despatch No"],"Date":d["Date"],"Customer":d["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in d["Items"]]),"Volume m3":d["Volume m3"],"Truck Reg":d["Truck Reg"],"Driver":d["Driver"],"Status":d["Status"],"Updated By":d.get("Updated By",""),"Updated At":d.get("Updated At","")})
-                else: ddisp.append(d)
-            st.dataframe(pd.DataFrame(ddisp),use_container_width=True)
-        st.markdown("### 🛒 CREATE DESPATCH - CART - Many Products, ONE Truck! (BLOCKED if no stock!)")
-        dcust=cust_picker("CUSTOMER","dsp_cust")
-        L("📅 DATE"); ddate=st.date_input("",value=date.today(),label_visibility="collapsed",key="dsp_date")
-        L("🚚 TRUCK REG"); dtruck=st.text_input("",placeholder="e.g JXY 123 MP",label_visibility="collapsed",key="dsp_truck")
-        L("👨 DRIVER"); ddriver=st.text_input("",placeholder="Driver name",label_visibility="collapsed",key="dsp_driver")
-        L("📞 DRIVER PHONE"); dphone=st.text_input("",placeholder="082 ...",label_visibility="collapsed",key="dsp_phone")
-        L("🗣️ NOTES"); dnotes=st.text_area("",label_visibility="collapsed",key="dsp_notes")
-        ct,cv,cs,cvat=cart_ui("dsp_cart","dsp_prod","dsp_grade","dsp_pieces","dsp_up","dsp_add_cart",mode="block")
+        ix += 1
+        st.subheader("Despatch - MULTI-PRODUCT CART + STOCK GUARD + SUPABASE!")
+        if len(st.session_state.despatch_logs) > 0:
+            show_docs(st.session_state.despatch_logs, "Despatch No", "Despatch")
+        st.markdown("### CREATE DESPATCH - CART - Many Products, ONE Truck!")
+        dcust = cust_picker("CUSTOMER", "dsp_cust")
+        L("DATE")
+        ddate = st.date_input("", value=date.today(), label_visibility="collapsed", key="dsp_date")
+        L("TRUCK REG")
+        dtruck = st.text_input("", placeholder="e.g JXY 123 MP", label_visibility="collapsed", key="dsp_truck")
+        L("DRIVER")
+        ddriver = st.text_input("", placeholder="Driver name", label_visibility="collapsed", key="dsp_driver")
+        L("DRIVER PHONE")
+        dphone = st.text_input("", placeholder="082 ...", label_visibility="collapsed", key="dsp_phone")
+        L("NOTES")
+        dnotes = st.text_area("", label_visibility="collapsed", key="dsp_notes")
+        ct, cv, cs, cvat = cart_ui("dsp_cart", "dsp_prod", "dsp_grade", "dsp_pieces", "dsp_up", "dsp_add_cart", mode="block")
         if st.session_state.dsp_cart:
-            if st.button("✅ CREATE DESPATCH WITH ALL CART ITEMS!",key="create_dsp_cart"):
-                if not dcust: st.error("Pick customer!")
-                elif not dtruck or not ddriver: st.error("Fill Truck + Driver!")
+            if st.button("CREATE DESPATCH WITH ALL CART ITEMS!", key="create_dsp_cart"):
+                if not dcust:
+                    st.error("Pick customer!")
+                elif not dtruck or not ddriver:
+                    st.error("Fill Truck + Driver!")
                 else:
-                    blocked=False
+                    blocked = False
                     for itm in st.session_state.dsp_cart:
-                        if int(float(itm['Pieces']))>stock_of(itm['Product'],itm['Grade']): st.error(f"⛔ BLOCKED! {itm['Product']} Grade {itm['Grade']}: Have {stock_of(itm['Product'],itm['Grade'])}, Want {itm['Pieces']}"); blocked=True
+                        if int(float(itm["Pieces"])) > stock_of(itm["Product"], itm["Grade"]):
+                            st.error("BLOCKED! Not enough stock!")
+                            blocked = True
                     if not blocked:
-                        dno=f"DSP-{st.session_state.dsp_c:03d}"; st.session_state.dsp_c+=1
-                        nd={}; nd["Despatch No"]=dno; nd["Date"]=str(ddate); nd["Customer"]=dcust; nd["Order No"]="-"; nd["Product"]=st.session_state.dsp_cart[0]['Product']; nd["Grade"]=st.session_state.dsp_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.dsp_cart]); nd["Volume m3"]=cv; nd["Total R"]=ct; nd["Truck Reg"]=dtruck; nd["Driver"]=ddriver; nd["Driver Phone"]=dphone; nd["Loaded By"]=role; nd["Status"]="On Truck - On The Road"; nd["Notes"]=dnotes; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str(); nd["Items"]=list(st.session_state.dsp_cart)
+                        dno = f"DSP-{st.session_state.dsp_c:03d}"
+                        st.session_state.dsp_c += 1
+                        nd = {}
+                        nd["Despatch No"] = dno
+                        nd["Date"] = str(ddate)
+                        nd["Customer"] = dcust
+                        nd["Order No"] = "-"
+                        nd["Product"] = st.session_state.dsp_cart[0]["Product"]
+                        nd["Grade"] = st.session_state.dsp_cart[0]["Grade"]
+                        nd["Pieces"] = sum([int(float(x["Pieces"])) for x in st.session_state.dsp_cart])
+                        nd["Volume m3"] = cv
+                        nd["Total R"] = ct
+                        nd["Truck Reg"] = dtruck
+                        nd["Driver"] = ddriver
+                        nd["Driver Phone"] = dphone
+                        nd["Loaded By"] = role
+                        nd["Status"] = "On Truck - On The Road"
+                        nd["Notes"] = dnotes
+                        nd["Created By"] = role
+                        nd["Updated By"] = role
+                        nd["Updated At"] = now_str()
+                        nd["Items"] = list(st.session_state.dsp_cart)
                         st.session_state.despatch_logs.append(nd)
-                        for itm in st.session_state.dsp_cart: deduct_stock(itm['Product'],itm['Grade'],int(float(itm['Pieces'])),"Despatch "+dno)
-                        audit("CREATE DESPATCH",f"{dno} for {dcust}: {len(nd['Items'])} products, Truck {dtruck} Driver {ddriver}"); st.session_state.dsp_cart=[]; save_all(); st.success(f"Despatch {dno} created with {len(nd['Items'])} products! + Logged!"); st.balloons(); st.rerun()
+                        for itm in st.session_state.dsp_cart:
+                            deduct_stock(itm["Product"], itm["Grade"], int(float(itm["Pieces"])), "Despatch")
+                        st.session_state.dsp_cart = []
+                        audit("DESPATCH", f"{dno} for {dcust}: {len(nd['Items'])} products, Truck {dtruck}")
+                        save_all()
+                        st.success(f"Despatch {dno} created!")
+                        st.balloons()
+                        st.rerun()
         if st.session_state.despatch_logs:
             L("Which Despatch To Print?")
-            dix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_print_ix")
-            curd=st.session_state.despatch_logs[dix]
-            st.download_button("📄 Download Despatch PDF - Beautiful Multi-Product",data=desp_pdf(curd),file_name=f"{curd['Despatch No']}.pdf",mime="application/pdf",key=f"pdf_dsp_{dix}")
-            edit_del(st.session_state.despatch_logs,"dsp",[("🔢 CORRECT Pieces","Pieces","number"),("✅ CORRECT Status","Status","text"),("🚚 CORRECT Truck","Truck Reg","text")])
+            dix = st.number_input("", min_value=0, max_value=len(st.session_state.despatch_logs) - 1, value=0, label_visibility="collapsed", key="dsp_print_ix")
+            curd = st.session_state.despatch_logs[dix]
+            st.download_button("Download Despatch PDF", data=desp_pdf(curd), file_name=f"{curd['Despatch No']}.pdf", mime="application/pdf", key=f"pdf_dsp_{dix}")
+            edit_del(st.session_state.despatch_logs, "dsp", [("CORRECT Pieces", "Pieces", "number"), ("CORRECT Status", "Status", "text"), ("CORRECT Truck", "Truck Reg", "text")])
 if "🔧 Maintenance" in tabs:
     with sel[ix]:
         ix+=1; st.subheader("🔧 Maintenance - Machines - Every save logged!")
