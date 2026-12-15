@@ -912,7 +912,15 @@ if "📜 Audit Trail" in tabs:
         else: st.info("No changes yet - Make a change and it will appear here with your name + time!")
         if st.button("🗑️ CLEAR AUDIT LOG (Admin Only)"):
             audit("CLEAR AUDIT","Admin cleared audit log"); st.session_state.audit_logs=[]; save_all(); st.success("Audit cleared!"); st.rerun()
-        st.download_button("📄 Download Audit PDF",data=pdf("Audit Trail",[f"{x.get('Time','')} | {x.get('Who','')} | {x.get('Action','')} | {x.get('Details','')}" for x in st.session_state.get("audit_logs",[])```python
+        # --- AUDIT TRAIL - FIXED LINE 915 - SAFE, NO NESTED QUOTES ---
+audit_lines = []
+for x in st.session_state.audit_logs:
+    t = x.get('Time', '')
+    w = x.get('Who', '')
+    a = x.get('Action', '')
+    d = x.get('Details', '')
+    audit_lines.append(t + " | " + w + " | " + a + " - " + d)
+st.download_button("Download Audit PDF", data=pdf("Audit Trail", audit_lines), file_name="audit.pdf", mime="application/pdf", key="pdf_audit")
             curd=st.session_state.despatch_logs[dix]
             st.download_button("📄 Download Despatch PDF - Beautiful Multi-Product",data=desp_pdf(curd),file_name=f"{curd['Despatch No']}.pdf",mime="application/pdf",key=f"pdf_dsp_{dix}")
             edit_del(st.session_state.despatch_logs,"dsp",[("🔢 CORRECT Pieces","Pieces","number"),("✅ CORRECT Status","Status","text"),("🚚 CORRECT Truck","Truck Reg","text")])
