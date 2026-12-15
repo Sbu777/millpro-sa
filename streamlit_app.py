@@ -1,4 +1,4 @@
-# MillPro SA - ALL FULL VERSION - FIXED KeyError + MULTI-PRODUCT CART + SUPABASE FOREVER + TOP-UP + CATALOGUE FILTER + STOCK GUARD + GRADES + VAT + BEAUTIFUL MULTI-LINE PDF
+# MillPro SA - ALL FULL VERSION - AUDIT TRAIL + DEMAND NOT BLOCKED + MULTI-CART + SUPABASE + TOP-UP + CATALOGUE + STOCK GUARD (Sales Only) + GRADES + VAT + MULTI-LINE PDF
 import streamlit as st, pandas as pd, re, math, hashlib, os, io, json
 from fpdf import FPDF
 from datetime import date, datetime, timedelta
@@ -24,9 +24,10 @@ DEFAULT={"millmanager":"Mill@2026!","wetmill":"wet123","drymill":"dry123","assis
 SMAP={"millmanager":"ADMIN_PASS","wetmill":"WETMILL_PASS","drymill":"DRYMILL_PASS","assistant":"ASSISTANT_PASS","foreman":"FOREMAN_PASS","maintenance":"MAINTENANCE_PASS","yard":"YARD_PASS","data":"YARD_PASS","sales":"SALES_PASS","salemanager":"SALES_PASS"}
 USERS={"millmanager":("Mill Manager","ALL"),"wetmill":("Wetmill Manager","WETMILL"),"drymill":("Drymill Manager","DRYMILL"),"assistant":("Assistant Manager","ASSISTANT"),"foreman":("Foreman","FOREMAN"),"maintenance":("Maintenance Manager","MAINTENANCE"),"yard":("Log Yard Collector","DATA"),"data":("Log Yard Collector","DATA"),"sales":("Sales Manager","SALES"),"salemanager":("Sales Manager","SALES")}
 def check_login(u,p): return u in USERS and hash_pass(p)==hash_pass(get_secret(SMAP.get(u,""),DEFAULT.get(u,"")))
+def now_str(): return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 # ================= SUPABASE =================
 DATA_FILE = "millpro_data.json"
-ALL_KEYS = ["customers","products","machines","kiln_logs","kiln_rec","jobcards","maint_logs","maint_due","schedule","yard_logs","sales_logs","invoices","quotes","orders","log_intake","wetmill_logs","fj_logs","planer_logs","stack_logs","sawdust","despatch_logs","inv_c","qt_c","jc_c","kiln_c","rec_c","ord_c","dsp_c"]
+ALL_KEYS = ["customers","products","machines","kiln_logs","kiln_rec","jobcards","maint_logs","maint_due","schedule","yard_logs","sales_logs","invoices","quotes","orders","log_intake","wetmill_logs","fj_logs","planer_logs","stack_logs","sawdust","despatch_logs","inv_c","qt_c","jc_c","kiln_c","rec_c","ord_c","dsp_c","audit_logs"]
 def sb_headers():
     key = get_secret("SUPABASE_KEY","")
     return {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates"}
@@ -80,6 +81,15 @@ def load_all():
     if load_from_supabase(): return True
     if load_from_local(): return True
     return False
+# ================= AUDIT TRAIL =================
+def audit(action, details):
+    try:
+        if "audit_logs" not in st.session_state: st.session_state.audit_logs=[]
+        u = st.session_state.get("user","?")
+        r = USERS.get(u,("?","?"))[0] if u in USERS else "?"
+        st.session_state.audit_logs.insert(0, {"Time": now_str(), "Who": f"{r} ({u})", "Action": action, "Details": str(details)[:250]})
+        st.session_state.audit_logs = st.session_state.audit_logs[:500]
+    except: pass
 # ================= SAWMILL CATALOGUE =================
 SAWMILL_CATALOG = [("BRANDERING - 38x38 - Ceiling Battens", "38x38"),("BRANDERING - 38x50 - Ceiling / Wider Battens", "38x50"),("KAPA / RAFTER - 38x114 - Rafters / Roof", "38x114"),("WALLPLATE / RAFTER - 38x152 - Wallplate / Rafters", "38x152"),("FASCIA / BEAM - 38x228 - Fascia / Beams", "38x228"),("PURLIN - 50x76 - Purlins / Roof", "50x76"),("PALELO / PURLIN - 76x50 - Palelo / Purlin", "76x50"),("BEAM - 50x152 - Beams", "50x152"),("BEAM - 50x228 - Heavy Beams", "50x228"),("BEAM - 76x152 - Heavy Beams", "76x152"),("BEAM - 76x228 - Heavy Beams / Large Span", "76x228"),("POST - 76x76 - Posts / Purlin", "76x76"),("POST - 100x100 - Gum Posts", "100x100"),("WALLPLATE - 76x38 - Wallplate", "76x38"),("CRATING / PALLET - 25x76 - Crating", "25x76"),("CRATING - 25x114 - Crating / Pallet", "25x114"),("CRATING - 25x152 - Crating", "25x152"),("PALLET PLANK - 100x20 - Pallet", "100x20"),("PALLET PLANK - 76x20 - Pallet", "76x20"),("DECKING / PLANED - 22x73 - Planed", "22x73"),("DECKING / PLANED - 22x110 - Planed", "22x110"),("PLANED - 22x150 - Planed", "22x150")]
 SA_LENGTHS = ["3.0m","3.6m","4.2m","4.8m","5.4m","6.0m","6.6m","2.4m","1.8m"]
@@ -187,7 +197,7 @@ if "attempts" not in st.session_state: st.session_state.attempts=0
 if "loaded" not in st.session_state: st.session_state.loaded=False
 if not st.session_state.user:
     st.markdown("<h1 style='text-align:center'>🪵 MillPro SA</h1>",unsafe_allow_html=True)
-    st.markdown("<p style='text-align:center;color:white'>From Log To Money - Supabase Forever - Multi-Product Cart!</p>",unsafe_allow_html=True)
+    st.markdown("<p style='text-align:center;color:white'>From Log To Money - Supabase Forever - Audit + Demand NOT Blocked!</p>",unsafe_allow_html=True)
     _,c,_=st.columns([1,2,1])
     with c:
         L("👤 USERNAME"); u=st.text_input("",label_visibility="collapsed",key="login_u")
@@ -203,7 +213,7 @@ with c1: st.markdown(f"### 🪵 MillPro SA | {role} - {user} | 🟢 Supabase: {'
 with c2:
     if st.button("Logout"): st.session_state.user=None; st.rerun()
     if st.button("☁️ SAVE NOW"):
-        save_all(); st.success("Saved to Supabase + Local!")
+        audit("MANUAL SAVE", "User pressed SAVE NOW"); save_all(); st.success("Saved to Supabase + Local!")
 if not st.session_state.loaded:
     did_load = load_all()
     st.session_state.loaded = True
@@ -214,7 +224,7 @@ if not st.session_state.loaded:
             try: _p["Price per piece R"]=int(float(_p["Price per piece R"]))
             except: pass
 if "customers" not in st.session_state: st.session_state.customers=["Mkhuhlu Hardware","Sabie Builders","Walk-in","Bushbuckridge Builder","Graskop Builders","Nelspruit Timber World","Hazyview Hardware","White River Builders","Lydenburg Lumber","Mkhondo Builders","Sabie Hardware","Thulamahashe Builders"]
-if "products" not in st.session_state: st.session_state.products=[{"Product":"38x114x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":400,"Price per piece R":95,"Status":"In Stock"},{"Product":"38x114x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":840,"Price per piece R":85,"Status":"In Stock"},{"Product":"38x114x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":300,"Price per piece R":45,"Status":"In Stock"},{"Product":"38x114x6.0m","Grade":"S7","Timber":"Pine","Stock (pieces)":150,"Price per piece R":165,"Status":"In Stock"},{"Product":"38x114x6.0m","Grade":"S5","Timber":"Pine","Stock (pieces)":170,"Price per piece R":145,"Status":"In Stock"},{"Product":"38x114x6.0m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":100,"Price per piece R":80,"Status":"In Stock"},{"Product":"50x76x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":300,"Price per piece R":75,"Status":"In Stock"},{"Product":"50x76x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":560,"Price per piece R":65,"Status":"In Stock"},{"Product":"50x76x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":200,"Price per piece R":35,"Status":"In Stock"},{"Product":"50x152x6.0m","Grade":"S7","Timber":"Pine","Stock (pieces)":50,"Price per piece R":210,"Status":"Low"},{"Product":"50x152x6.0m","Grade":"S5","Timber":"Pine","Stock (pieces)":45,"Price per piece R":185,"Status":"Low"},{"Product":"50x152x6.0m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":60,"Price per piece R":105,"Status":"Low"},{"Product":"76x76x3.0m","Grade":"S5","Timber":"Gum","Stock (pieces)":210,"Price per piece R":120,"Status":"In Stock"},{"Product":"76x76x3.0m","Grade":"XXXXX","Timber":"Gum","Stock (pieces)":80,"Price per piece R":60,"Status":"Low"},{"Product":"38x152x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":200,"Price per piece R":110,"Status":"In Stock"},{"Product":"38x152x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":280,"Price per piece R":95,"Status":"In Stock"},{"Product":"38x152x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":150,"Price per piece R":55,"Status":"In Stock"},{"Product":"25x100x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":640,"Price per piece R":48,"Status":"In Stock"},{"Product":"100x100x3.0m","Grade":"S5","Timber":"Gum","Stock (pieces)":60,"Price per piece R":155,"Status":"Low"}]
+if "products" not in st.session_state: st.session_state.products=[{"Product":"38x114x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":400,"Price per piece R":95,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"38x114x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":840,"Price per piece R":85,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"38x114x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":300,"Price per piece R":45,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"38x114x6.0m","Grade":"S7","Timber":"Pine","Stock (pieces)":150,"Price per piece R":165,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"38x114x6.0m","Grade":"S5","Timber":"Pine","Stock (pieces)":170,"Price per piece R":145,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"38x114x6.0m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":100,"Price per piece R":80,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"50x76x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":300,"Price per piece R":75,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"50x76x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":560,"Price per piece R":65,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"50x76x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":200,"Price per piece R":35,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"50x152x6.0m","Grade":"S7","Timber":"Pine","Stock (pieces)":50,"Price per piece R":210,"Status":"Low","Updated By":"System","Updated At":now_str()},{"Product":"50x152x6.0m","Grade":"S5","Timber":"Pine","Stock (pieces)":45,"Price per piece R":185,"Status":"Low","Updated By":"System","Updated At":now_str()},{"Product":"50x152x6.0m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":60,"Price per piece R":105,"Status":"Low","Updated By":"System","Updated At":now_str()},{"Product":"76x76x3.0m","Grade":"S5","Timber":"Gum","Stock (pieces)":210,"Price per piece R":120,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"76x76x3.0m","Grade":"XXXXX","Timber":"Gum","Stock (pieces)":80,"Price per piece R":60,"Status":"Low","Updated By":"System","Updated At":now_str()},{"Product":"38x152x3.6m","Grade":"S7","Timber":"Pine","Stock (pieces)":200,"Price per piece R":110,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"38x152x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":280,"Price per piece R":95,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"38x152x3.6m","Grade":"XXXXX","Timber":"Pine","Stock (pieces)":150,"Price per piece R":55,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"25x100x3.6m","Grade":"S5","Timber":"Pine","Stock (pieces)":640,"Price per piece R":48,"Status":"In Stock","Updated By":"System","Updated At":now_str()},{"Product":"100x100x3.0m","Grade":"S5","Timber":"Gum","Stock (pieces)":60,"Price per piece R":155,"Status":"Low","Updated By":"System","Updated At":now_str()}]
 for _p in st.session_state.products:
     try:
         if int(float(_p["Stock (pieces)"])) < 0: _p["Stock (pieces)"]=0
@@ -224,25 +234,27 @@ for _p in st.session_state.products:
     if _p["Stock (pieces)"]==0: _p["Status"]="❌ Out"
     elif _p["Stock (pieces)"]<=50: _p["Status"]="⚠️ Low"
     else: _p["Status"]="✅ In Stock"
+    if "Updated By" not in _p: _p["Updated By"]="System"
+    if "Updated At" not in _p: _p["Updated At"]=now_str()
 if "machines" not in st.session_state: st.session_state.machines=[{"Machine":"Band Saw 1","Code":"BS-01","Status":"Good","Last Service":"2026-08-01","Next Due":"2026-09-01","Cost":850},{"Machine":"Band Saw 2","Code":"BS-02","Status":"Blade Dull","Last Service":"2026-07-20","Next Due":"2026-08-10","Cost":850},{"Machine":"Band Saw 3","Code":"BS-03","Status":"Good","Last Service":"2026-08-05","Next Due":"2026-09-05","Cost":850},{"Machine":"Edger","Code":"EDG-01","Status":"Good","Last Service":"2026-08-03","Next Due":"2026-09-03","Cost":400},{"Machine":"Planer","Code":"PLN-01","Status":"Broken","Last Service":"2026-07-15","Next Due":"2026-08-01","Cost":2400},{"Machine":"Kiln 1","Code":"KLN-01","Status":"Drying","Last Service":"2026-07-25","Next Due":"2026-08-25","Cost":0},{"Machine":"Kiln 2","Code":"KLN-02","Status":"Drying","Last Service":"2026-07-25","Next Due":"2026-08-25","Cost":0},{"Machine":"Forklift","Code":"FLT-01","Status":"Good","Last Service":"2026-07-28","Next Due":"2026-08-28","Cost":1200}]
-if "kiln_logs" not in st.session_state: st.session_state.kiln_logs=[{"id":1,"Date In":"2026-08-04","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Grade":"S5","Pieces In":800,"Vol In":12.48,"Temp":"65C","Days":5,"Date Out":"2026-08-09","Pieces Out":790,"Vol Out":12.32,"Moisture":"12% - Dry","Status":"Done - Out","Description":"800 in, 790 out, 10 cracked","Created By":"Drymill Manager"},{"id":2,"Date In":"2026-08-06","Kiln":"KLN-02 - Kiln 2","Product":"50x76x3.6m","Grade":"S5","Pieces In":950,"Vol In":13.03,"Temp":"68C","Days":6,"Date Out":"2026-08-12","Pieces Out":0,"Vol Out":0,"Moisture":"20% - Still Wet","Status":"In Kiln - Still Drying","Description":"Loaded 950, drying","Created By":"Drymill Manager"},{"id":3,"Date In":"2026-08-07","Kiln":"KLN-01 - Kiln 1","Product":"38x152x3.6m","Grade":"S5","Pieces In":600,"Vol In":12.48,"Temp":"62C","Days":4,"Date Out":"2026-08-11","Pieces Out":0,"Vol Out":0,"Moisture":"18% - Almost Dry","Status":"In Kiln - Still Drying","Description":"600 loaded for Mkhuhlu order","Created By":"Foreman"}]
-if "kiln_rec" not in st.session_state: st.session_state.kiln_rec=[{"id":1,"Date":"2026-08-09","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Grade":"S5","Green Vol m3":13.30,"Dry Vol m3":12.32,"Recovery %":92.6,"Loss m3":0.98,"Description":"Good drying","Created By":"Drymill Manager"}]
-if "jobcards" not in st.session_state: st.session_state.jobcards=[{"id":1,"Date":"2026-08-06","Requested By":"Foreman","Machine":"BS-02 - Band Saw 2","Priority":"High","Title":"Blade dull, cutting crooked","Description":"Blade dull, planks crooked","Status":"OPEN - NEEDS ATTENTION","Assigned To":"Maintenance Manager","Done Date":""},{"id":2,"Date":"2026-08-05","Requested By":"Drymill Manager","Machine":"PLN-01 - Planer","Priority":"High","Title":"Planer motor burnt","Description":"Motor smelling burnt","Status":"IN PROGRESS","Assigned To":"Maintenance Manager","Done Date":""}]
-if "maint_logs" not in st.session_state: st.session_state.maint_logs=[{"Date":"2026-08-01","Machine":"BS-01 - Band Saw 1","What Was Done":"Changed blade","Description":"Blade dull, changed","Cost R":850,"Logged By":"Maintenance Manager","Status After":"Good"}]
-if "maint_due" not in st.session_state: st.session_state.maint_due=[{"Date":"2026-08-01","Machine":"BS-02 - Band Saw 2","Task":"Change blade + bearings","Due Date":"2026-08-10","Description":"Blade due, bearings noisy","Status":"OVERDUE","Created By":"Foreman"}]
+if "kiln_logs" not in st.session_state: st.session_state.kiln_logs=[{"id":1,"Date In":"2026-08-04","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Grade":"S5","Pieces In":800,"Vol In":12.48,"Temp":"65C","Days":5,"Date Out":"2026-08-09","Pieces Out":790,"Vol Out":12.32,"Moisture":"12% - Dry","Status":"Done - Out","Description":"800 in, 790 out, 10 cracked","Created By":"Drymill Manager","Updated By":"Drymill Manager","Updated At":now_str()}]
+if "kiln_rec" not in st.session_state: st.session_state.kiln_rec=[{"id":1,"Date":"2026-08-09","Kiln":"KLN-01 - Kiln 1","Product":"38x114x3.6m","Grade":"S5","Green Vol m3":13.30,"Dry Vol m3":12.32,"Recovery %":92.6,"Loss m3":0.98,"Description":"Good drying","Created By":"Drymill Manager","Updated By":"Drymill Manager","Updated At":now_str()}]
+if "jobcards" not in st.session_state: st.session_state.jobcards=[{"id":1,"Date":"2026-08-06","Requested By":"Foreman","Machine":"BS-02 - Band Saw 2","Priority":"High","Title":"Blade dull, cutting crooked","Description":"Blade dull, planks crooked","Status":"OPEN - NEEDS ATTENTION","Assigned To":"Maintenance Manager","Done Date":"","Updated By":"Foreman","Updated At":now_str()}]
+if "maint_logs" not in st.session_state: st.session_state.maint_logs=[{"Date":"2026-08-01","Machine":"BS-01 - Band Saw 1","What Was Done":"Changed blade","Description":"Blade dull, changed","Cost R":850,"Logged By":"Maintenance Manager","Status After":"Good","Updated By":"Maintenance Manager","Updated At":now_str()}]
+if "maint_due" not in st.session_state: st.session_state.maint_due=[{"Date":"2026-08-01","Machine":"BS-02 - Band Saw 2","Task":"Change blade + bearings","Due Date":"2026-08-10","Description":"Blade due, bearings noisy","Status":"OVERDUE","Created By":"Foreman","Updated By":"Foreman","Updated At":now_str()}]
 if "schedule" not in st.session_state: st.session_state.schedule=[{"Date":str(date.today()),"Worker":"Sipho","Shift":"Morning 06:00-14:00","Machine":"BS-01 - Band Saw 1","Task":"Cut 38x114 for Mkhuhlu","Target Vol m3":6.24,"Description":"Cut Pine for Mkhuhlu - 400 planks"}]
-if "yard_logs" not in st.session_state: st.session_state.yard_logs=[{"Date":"2026-08-05","Product":"38x114x3.6m","Grade":"S5","Counted Pieces":1240,"Volume m3":19.34,"Sold Pieces":50,"Sold Vol m3":0.78,"Description":"Back Yard - Dry Planks","Collected By":"Log Yard Collector"}]
-if "sales_logs" not in st.session_state: st.session_state.sales_logs=[{"Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Subtotal":14782.61,"VAT":2217.39,"Total R":17000,"Payment":"Credit - Owes","Sold By":"Sales Manager"},{"Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Grade":"S5","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Subtotal":19782.61,"VAT":2967.39,"Total R":22750,"Payment":"Cash","Sold By":"Sales Manager"}]
-if "invoices" not in st.session_state: st.session_state.invoices=[{"Invoice No":"INV-001","Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Subtotal":14782.61,"VAT":2217.39,"Total R":17000,"Payment":"Credit - Owes","Status":"Unpaid - Owes","Created By":"Sales Manager"},{"Invoice No":"INV-002","Date":"2026-08-06","Customer":"Sabie Builders","Product":"50x76x3.6m","Grade":"S5","Pieces":350,"Volume m3":4.80,"Price/piece R":65,"Subtotal":19782.61,"VAT":2967.39,"Total R":22750,"Payment":"Cash","Status":"Paid","Created By":"Sales Manager"}]
-if "quotes" not in st.session_state: st.session_state.quotes=[{"Quote No":"QT-001","Date":"2026-08-06","Customer":"Graskop Builders","Product":"38x114x3.6m","Grade":"S5","Pieces":100,"Volume m3":1.56,"Price/piece R":88,"Subtotal":7652.17,"VAT":1147.83,"Total R":8800,"Valid Until":"2026-08-20","Status":"Sent - Waiting","Notes":"Delivery to Graskop","Created By":"Sales Manager"},{"Quote No":"QT-002","Date":"2026-08-08","Customer":"Nelspruit Timber World","Product":"50x152x6.0m","Grade":"S5","Pieces":200,"Volume m3":9.12,"Price/piece R":185,"Subtotal":32173.91,"VAT":4826.09,"Total R":37000,"Valid Until":"2026-08-25","Status":"Sent - Waiting","Notes":"Big order, needs kiln","Created By":"Sales Manager"}]
-if "orders" not in st.session_state: st.session_state.orders=[{"id":1,"Date":"2026-08-08","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":400,"Volume m3":6.24,"Due Date":str(date.today()+timedelta(days=2)),"Priority":"URGENT - Due in 2 days!","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager"},{"id":2,"Date":"2026-08-08","Customer":"Nelspruit Timber World","Product":"50x152x6.0m","Grade":"S5","Pieces":200,"Volume m3":9.12,"Due Date":str(date.today()+timedelta(days=7)),"Priority":"Medium - Due in 7 days","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager"},{"id":3,"Date":"2026-08-09","Customer":"White River Builders","Product":"38x152x3.6m","Grade":"S5","Pieces":300,"Volume m3":6.24,"Due Date":str(date.today()+timedelta(days=3)),"Priority":"URGENT - Due in 3 days!","Status":"In Kiln - Drying","Created By":"Sales Manager"}]
-if "log_intake" not in st.session_state: st.session_state.log_intake=[{"Date":"2026-08-06","Supplier":"Sabie Timber","Species":"Pine","No. Logs":25,"Length m":6.0,"Avg Diameter cm":32,"Vol per Log m3":0.4825,"Total Vol m3":12.06,"Description":"Truck arrived","Collected By":"Log Yard Collector"},{"Date":"2026-08-08","Supplier":"Graskop Logs","Species":"Pine","No. Logs":40,"Length m":6.1,"Avg Diameter cm":34,"Vol per Log m3":0.5539,"Total Vol m3":22.16,"Description":"40 logs, good straight","Collected By":"Log Yard Collector"},{"Date":"2026-08-09","Supplier":"Mkhuhlu Logs","Species":"Gum","No. Logs":18,"Length m":5.8,"Avg Diameter cm":28,"Vol per Log m3":0.3571,"Total Vol m3":6.43,"Description":"Gum for 76x76","Collected By":"Log Yard Collector"}]
-if "wetmill_logs" not in st.session_state: st.session_state.wetmill_logs=[{"Date":"2026-08-06","Supplier":"Sabie Timber","Species":"Pine","Logs Cut":20,"Log Vol m3":9.65,"Machine":"BS-01 - Band Saw 1","Product":"38x114x3.6m","Grade":"S5","Green Pieces Out":420,"Green Vol m3":6.55,"Recovery %":67.9,"To Kiln":"Yes - To Kiln 1","Description":"Cut 20 logs, 420 planks","Cut By":"Wetmill Manager"},{"Date":"2026-08-07","Supplier":"Graskop Logs","Species":"Pine","Logs Cut":25,"Log Vol m3":13.85,"Machine":"BS-03 - Band Saw 3","Product":"50x76x3.6m","Grade":"S5","Green Pieces Out":520,"Green Vol m3":7.13,"Recovery %":51.5,"To Kiln":"Yes - To Kiln 2","Description":"Cut 25 logs, 520 planks","Cut By":"Wetmill Manager"},{"Date":"2026-08-08","Supplier":"Sabie Timber","Species":"Pine","Logs Cut":20,"Log Vol m3":9.65,"Machine":"BS-01 - Band Saw 1","Product":"38x114x3.6m","Grade":"S5","Green Pieces Out":400,"Green Vol m3":6.24,"Recovery %":64.7,"To Kiln":"Yes - To Kiln 1","Description":"Cut for Mkhuhlu order","Cut By":"Sipho"}]
-if "fj_logs" not in st.session_state: st.session_state.fj_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Grade":"S5","Shorts In Pieces":120,"Shorts Vol m3":0.62,"Joined Out Pieces":80,"Joined Out Vol m3":1.25,"Description":"Joined shorts","Collected By":"Drymill Manager"}]
-if "planer_logs" not in st.session_state: st.session_state.planer_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Grade":"S5","Rough In Pieces":300,"Rough Vol m3":4.68,"Planed Out Pieces":290,"Planed Out Vol m3":4.52,"Rejected":10,"Description":"Planed dry","Collected By":"Drymill Manager"}]
-if "stack_logs" not in st.session_state: st.session_state.stack_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Grade":"S5","Location":"Back Yard","No. Stacks":3,"Pieces per Stack":400,"Total Pieces":1200,"Total Vol m3":18.71,"Description":"3 stacks","Collected By":"Log Yard Collector"}]
-if "sawdust" not in st.session_state: st.session_state.sawdust=[{"Date":"2026-08-06","Source":"BS-01 - Band Saw 1","Amount Kg":850,"Amount Tons":0.85,"Sold / Used For":"Sold to farmer","Price R":425,"Description":"Sawdust sold","Collected By":"Foreman"}]
-if "despatch_logs" not in st.session_state: st.session_state.despatch_logs=[{"Despatch No":"DSP-001","Date":"2026-08-07","Customer":"Mkhuhlu Hardware","Order No":"Order #1","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Truck Reg":"JXY 123 MP","Driver":"Thabo Mokoena","Driver Phone":"082 123 4567","Loaded By":"Foreman","Status":"Delivered - Signed","Notes":"Customer signed, happy","Created By":"Sales Manager"},{"Despatch No":"DSP-002","Date":"2026-08-08","Customer":"Sabie Builders","Order No":"Order #2","Product":"50x76x3.6m","Grade":"S5","Pieces":350,"Volume m3":4.80,"Truck Reg":"KLM 456 MP","Driver":"Sipho Nkosi","Driver Phone":"083 987 6543","Loaded By":"Thabo","Status":"On Truck - On The Road","Notes":"Left 09:00, ETA 11:00","Created By":"Foreman"}]
+if "yard_logs" not in st.session_state: st.session_state.yard_logs=[{"Date":"2026-08-05","Product":"38x114x3.6m","Grade":"S5","Counted Pieces":1240,"Volume m3":19.34,"Sold Pieces":50,"Sold Vol m3":0.78,"Description":"Back Yard - Dry Planks","Collected By":"Log Yard Collector","Updated By":"Log Yard Collector","Updated At":now_str()}]
+if "sales_logs" not in st.session_state: st.session_state.sales_logs=[{"Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Subtotal":14782.61,"VAT":2217.39,"Total R":17000,"Payment":"Credit - Owes","Sold By":"Sales Manager","Updated By":"Sales Manager","Updated At":now_str()}]
+if "invoices" not in st.session_state: st.session_state.invoices=[{"Invoice No":"INV-001","Date":"2026-08-05","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Price/piece R":85,"Subtotal":14782.61,"VAT":2217.39,"Total R":17000,"Payment":"Credit - Owes","Status":"Unpaid - Owes","Created By":"Sales Manager","Updated By":"Sales Manager","Updated At":now_str()}]
+if "quotes" not in st.session_state: st.session_state.quotes=[{"Quote No":"QT-001","Date":"2026-08-06","Customer":"Graskop Builders","Product":"38x114x3.6m","Grade":"S5","Pieces":100,"Volume m3":1.56,"Price/piece R":88,"Subtotal":7652.17,"VAT":1147.83,"Total R":8800,"Valid Until":"2026-08-20","Status":"Sent - Waiting","Notes":"Delivery to Graskop","Created By":"Sales Manager","Updated By":"Sales Manager","Updated At":now_str()}]
+if "orders" not in st.session_state: st.session_state.orders=[{"id":1,"Date":"2026-08-08","Customer":"Mkhuhlu Hardware","Product":"38x114x3.6m","Grade":"S5","Pieces":400,"Volume m3":6.24,"Due Date":str(date.today()+timedelta(days=2)),"Priority":"URGENT - Due in 2 days!","Status":"Waiting - Not Cut Yet","Created By":"Sales Manager","Updated By":"Sales Manager","Updated At":now_str()}]
+if "log_intake" not in st.session_state: st.session_state.log_intake=[{"Date":"2026-08-06","Supplier":"Sabie Timber","Species":"Pine","No. Logs":25,"Length m":6.0,"Avg Diameter cm":32,"Vol per Log m3":0.4825,"Total Vol m3":12.06,"Description":"Truck arrived","Collected By":"Log Yard Collector","Updated By":"Log Yard Collector","Updated At":now_str()}]
+if "wetmill_logs" not in st.session_state: st.session_state.wetmill_logs=[{"Date":"2026-08-06","Supplier":"Sabie Timber","Species":"Pine","Logs Cut":20,"Log Vol m3":9.65,"Machine":"BS-01 - Band Saw 1","Product":"38x114x3.6m","Grade":"S5","Green Pieces Out":420,"Green Vol m3":6.55,"Recovery %":67.9,"To Kiln":"Yes - To Kiln 1","Description":"Cut 20 logs, 420 planks","Cut By":"Wetmill Manager","Updated By":"Wetmill Manager","Updated At":now_str()}]
+if "fj_logs" not in st.session_state: st.session_state.fj_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Grade":"S5","Shorts In Pieces":120,"Shorts Vol m3":0.62,"Joined Out Pieces":80,"Joined Out Vol m3":1.25,"Description":"Joined shorts","Collected By":"Drymill Manager","Updated By":"Drymill Manager","Updated At":now_str()}]
+if "planer_logs" not in st.session_state: st.session_state.planer_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Grade":"S5","Rough In Pieces":300,"Rough Vol m3":4.68,"Planed Out Pieces":290,"Planed Out Vol m3":4.52,"Rejected":10,"Description":"Planed dry","Collected By":"Drymill Manager","Updated By":"Drymill Manager","Updated At":now_str()}]
+if "stack_logs" not in st.session_state: st.session_state.stack_logs=[{"Date":"2026-08-06","Product":"38x114x3.6m","Grade":"S5","Location":"Back Yard","No. Stacks":3,"Pieces per Stack":400,"Total Pieces":1200,"Total Vol m3":18.71,"Description":"3 stacks","Collected By":"Log Yard Collector","Updated By":"Log Yard Collector","Updated At":now_str()}]
+if "sawdust" not in st.session_state: st.session_state.sawdust=[{"Date":"2026-08-06","Source":"BS-01 - Band Saw 1","Amount Kg":850,"Amount Tons":0.85,"Sold / Used For":"Sold to farmer","Price R":425,"Description":"Sawdust sold","Collected By":"Foreman","Updated By":"Foreman","Updated At":now_str()}]
+if "despatch_logs" not in st.session_state: st.session_state.despatch_logs=[{"Despatch No":"DSP-001","Date":"2026-08-07","Customer":"Mkhuhlu Hardware","Order No":"Order #1","Product":"38x114x3.6m","Grade":"S5","Pieces":200,"Volume m3":3.12,"Truck Reg":"JXY 123 MP","Driver":"Thabo Mokoena","Driver Phone":"082 123 4567","Loaded By":"Foreman","Status":"Delivered - Signed","Notes":"Customer signed, happy","Created By":"Sales Manager","Updated By":"Sales Manager","Updated At":now_str()}]
 if "inv_c" not in st.session_state: st.session_state.inv_c=3
 if "qt_c" not in st.session_state: st.session_state.qt_c=3
 if "jc_c" not in st.session_state: st.session_state.jc_c=3
@@ -250,7 +262,7 @@ if "kiln_c" not in st.session_state: st.session_state.kiln_c=4
 if "rec_c" not in st.session_state: st.session_state.rec_c=2
 if "ord_c" not in st.session_state: st.session_state.ord_c=4
 if "dsp_c" not in st.session_state: st.session_state.dsp_c=3
-# === FIXED: ALL CARTS INIT - INCLUDING sale_cart_tmp_order THAT CAUSED KeyError ===
+if "audit_logs" not in st.session_state: st.session_state.audit_logs=[]
 for _ck in ["inv_cart","qt_cart","sale_cart","dsp_cart","sale_cart_tmp_order","ord_cart"]:
     if _ck not in st.session_state: st.session_state[_ck]=[]
 def can(a): return dept=="ALL" or dept in a
@@ -259,7 +271,7 @@ def prod_vol():
     for p in st.session_state.products:
         try: stk=int(float(p["Stock (pieces)"]))
         except: stk=0
-        vp=vpp(p["Product"]); o.append({"Product":p["Product"],"Grade":p.get("Grade","S5"),"Timber":p["Timber"],"Pieces":max(0,stk),"Volume m3":round(max(0,stk)*vp,2),"Price/piece R":p["Price per piece R"],"Price/m3 R":round(float(p["Price per piece R"])/vp,0) if vp else 0,"Status":p["Status"]})
+        vp=vpp(p["Product"]); o.append({"Product":p["Product"],"Grade":p.get("Grade","S5"),"Timber":p["Timber"],"Pieces":max(0,stk),"Volume m3":round(max(0,stk)*vp,2),"Price/piece R":p["Price per piece R"],"Price/m3 R":round(float(p["Price per piece R"])/vp,0) if vp else 0,"Status":p["Status"],"Updated By":p.get("Updated By",""),"Updated At":p.get("Updated At","")})
     return o
 def mach_opts(): return [f"{m['Code']} - {m['Machine']}" for m in st.session_state.machines]
 def kiln_opts():
@@ -307,21 +319,23 @@ def kiln_in_of(pn):
         except: pi=0
         if k["Product"]==pn and ("In Kiln" in str(k["Status"]) or "Drying" in str(k["Status"])): tot+=pi
     return tot
-def deduct_stock(prod, grade, qty):
+def deduct_stock(prod, grade, qty, reason="Sale/Invoice/Despatch"):
     for p in st.session_state.products:
         if p["Product"]==prod and p.get("Grade")==grade:
             try: cur=int(float(p["Stock (pieces)"]))
             except: cur=0
             p["Stock (pieces)"] = max(0, cur - qty)
             p["Status"] = "❌ Out" if p["Stock (pieces)"]==0 else ("⚠️ Low" if p["Stock (pieces)"]<=50 else "✅ In Stock")
+            p["Updated By"]=role; p["Updated At"]=now_str()
+            audit("STOCK DEDUCT", f"{reason}: {prod} Grade {grade} -{qty} | {cur} -> {p['Stock (pieces)']}")
             save_all()
             return True
     return False
 def edit_del(lst,prefix,fields):
     if not lst: st.info("No records yet."); return
-    L("✏️ EDIT / 🗑️ DELETE")
+    L("✏️ EDIT / 🗑️ DELETE - Every edit is logged with WHO + TIME!")
     ix=st.number_input("",min_value=0,max_value=len(lst)-1,value=0,label_visibility="collapsed",key=f"edit_{prefix}_ix")
-    cur=lst[ix]; st.info(f"Row {ix}: {str(cur)[:180]}")
+    cur=lst[ix]; st.info(f"Row {ix}: {str(cur)[:180]} | Last Edited By: {cur.get('Updated By','?')} at {cur.get('Updated At','?')}")
     vals={}; cols=st.columns(2)
     for i,(lab,f,typ) in enumerate(fields):
         with cols[i%2]:
@@ -334,10 +348,15 @@ def edit_del(lst,prefix,fields):
     a,b=st.columns(2)
     with a:
         if st.button("✅ SAVE EDIT",key=f"edit_{prefix}_save"):
+            old=str(cur)[:200]
             for f,v in vals.items(): lst[ix][f]=v
-            save_all(); st.success("Edited + Saved to Supabase!"); st.rerun()
+            lst[ix]["Updated By"]=role; lst[ix]["Updated At"]=now_str()
+            audit("EDIT "+prefix, f"Row {ix} {old} -> {str(lst[ix])[:200]}")
+            save_all(); st.success(f"Edited + Logged: {role} at {now_str()} + Saved to Supabase!"); st.rerun()
     with b:
-        if st.button("🗑️ DELETE THIS ROW",key=f"edit_{prefix}_del"): lst.pop(ix); save_all(); st.success("Deleted + Saved to Supabase!"); st.rerun()
+        if st.button("🗑️ DELETE THIS ROW",key=f"edit_{prefix}_del"):
+            audit("DELETE "+prefix, f"Deleted Row {ix}: {str(lst[ix])[:200]}")
+            lst.pop(ix); save_all(); st.success("Deleted + Logged + Saved to Supabase!"); st.rerun()
 def cust_picker(label, key):
     L(f"👤 {label} - FILTER!")
     filt = st.text_input("", placeholder="🔍 Filter customer...", label_visibility="collapsed", key=f"{key}_filter")
@@ -347,8 +366,8 @@ def cust_picker(label, key):
         v = st.text_input("", placeholder="Type new customer...", label_visibility="collapsed", key=f"{key}_new")
         return v.strip()
     return ch
-def cart_ui(cart_key, prod_key, grade_key, qty_key, price_key, add_btn_key):
-    # === FIXED KeyError: AUTO-CREATE CART IF MISSING - NEVER CRASH AGAIN ===
+# cart_ui with mode: "block" = Sales/Invoice/Despatch (cannot sell what you don't have), "demand" = Orders/Quotes (allow over-stock, just warn CUT NOW)
+def cart_ui(cart_key, prod_key, grade_key, qty_key, price_key, add_btn_key, mode="block"):
     if cart_key not in st.session_state: st.session_state[cart_key]=[]
     cart = st.session_state[cart_key]
     prod = size_input("🪵 SIZE", prod_key, "38x114x3.6m")
@@ -360,12 +379,18 @@ def cart_ui(cart_key, prod_key, grade_key, qty_key, price_key, add_btn_key):
     avail = stock_of(prod, grade)
     in_cart = sum([int(float(x['Pieces'])) for x in cart if x['Product']==prod and x['Grade']==grade])
     left = avail - in_cart
-    if qty > left: st.error(f"⛔ STOP! Have {avail}, Already in cart {in_cart}, Left {left}, You want {qty} more!")
-    else: st.success(f"✅ STOCK OK: Have {avail}, In cart {in_cart}, You add {qty} x {prod} Grade {grade} = {vol:.2f} m3 = R{tot:,}")
+    if mode=="demand":
+        # DEMAND: NEVER BLOCK - Just warn what to cut!
+        if qty > left: st.warning(f"⚠️ DEMAND > STOCK! Have {avail}, In cart {in_cart}, You want {qty} more. SHORTAGE {qty-left} - You MUST CUT {qty-left} more! Demand ALLOWED - Scheduler will show CUT NOW!")
+        else: st.success(f"✅ STOCK OK: Have {avail}, In cart {in_cart}, You add {qty} x {prod} Grade {grade} = {vol:.2f} m3 = R{tot:,}")
+    else:
+        if qty > left: st.error(f"⛔ STOP! NOT FOR SALE! Have {avail}, Already in cart {in_cart}, Left {left}, You want {qty} more! Cannot sell what you don't have!")
+        else: st.success(f"✅ STOCK OK: Have {avail}, In cart {in_cart}, You add {qty} x {prod} Grade {grade} = {vol:.2f} m3 = R{tot:,}")
     if st.button("➕ ADD TO CART!", key=add_btn_key):
-        if qty > left: st.error("⛔ BLOCKED! Not enough stock!")
+        if mode=="block" and qty > left: st.error("⛔ BLOCKED! Not enough stock for SALE!")
         else:
             cart.append({"Product":prod,"Grade":grade,"Pieces":qty,"Volume m3":vol,"Price/piece R":up,"Total R":tot})
+            audit("ADD TO CART "+cart_key, f"{qty} x {prod} Grade {grade} = R{tot} (Mode: {mode})")
             st.success(f"Added {qty} x {prod} Grade {grade} to cart!"); st.rerun()
     if cart:
         st.markdown("### 🛒 CART:")
@@ -374,7 +399,7 @@ def cart_ui(cart_key, prod_key, grade_key, qty_key, price_key, add_btn_key):
         st.success(f"🛒 CART: {len(cart)} products | {cv:.2f} m3 | Subtotal R{cs:,.2f} + VAT R{cvat:,.2f} = TOTAL R{ct:,.2f}")
         c1,c2=st.columns(2)
         with c1:
-            if st.button("🗑️ CLEAR CART", key=f"{cart_key}_clear"): st.session_state[cart_key]=[]; st.rerun()
+            if st.button("🗑️ CLEAR CART", key=f"{cart_key}_clear"): audit("CLEAR CART "+cart_key, f"Cleared {len(cart)} items"); st.session_state[cart_key]=[]; st.rerun()
         with c2:
             if st.button("❌ REMOVE LAST", key=f"{cart_key}_rem"):
                 st.session_state[cart_key].pop(); st.rerun()
@@ -396,65 +421,71 @@ if can(["ALL","FOREMAN","MAINTENANCE","ASSISTANT","DRYMILL","WETMILL"]): tabs.ap
 if can(["ALL","FOREMAN"]): tabs.append("👷 Foreman - Today")
 if can(["ALL","FOREMAN","ASSISTANT","WETMILL","DRYMILL"]): tabs.append("🏭 Production")
 if can(["ALL","DATA"]): tabs.append("🪵 Log Yard")
+if can(["ALL"]): tabs.append("📜 Audit Trail - Who Changed What?")
 sel=st.tabs(tabs); ix=0
 if "👑 Admin" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("👑 Admin"); st.warning("☁️ Supabase Forever + Multi-Product Cart! Every save goes to Supabase + Local backup.")
-        st.dataframe(pd.DataFrame([{"Role":"Mill Manager","Username":"millmanager","Sees":"EVERYTHING"},{"Role":"Wetmill Manager","Username":"wetmill","Sees":"Wetmill LIVE + Smart Scheduler + Jobcards + Production"},{"Role":"Drymill Manager","Username":"drymill","Sees":"Drymill + Stock + Smart Scheduler + Despatch + Jobcards + Production"},{"Role":"Assistant Manager","Username":"assistant","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Despatch + Maintenance + Jobcards + Production"},{"Role":"Foreman","Username":"foreman","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Despatch + Maintenance + Jobcards + Foreman Today + Production"},{"Role":"Maintenance Manager","Username":"maintenance","Sees":"Maintenance + Jobcards ONLY"},{"Role":"Log Yard Collector","Username":"yard","Sees":"Log Yard ONLY"},{"Role":"Sales Manager","Username":"sales","Sees":"Smart Scheduler + Stock + Sales + Invoices + Quotations + Customers + Despatch"}]),use_container_width=True)
-        st.info("DATA FLOW: Log Yard -> Wetmill (LIVE) -> Kiln -> Drymill -> Stock (Guarded) -> Despatch -> Customer | CART: One Invoice = Many Products!")
+        ix+=1; st.subheader("👑 Admin"); st.warning("☁️ Supabase Forever + Audit Trail + Demand NOT Blocked! Every save goes to Supabase + Local backup.")
+        st.dataframe(pd.DataFrame([{"Role":"Mill Manager","Username":"millmanager","Sees":"EVERYTHING + Audit"},{"Role":"Wetmill Manager","Username":"wetmill","Sees":"Wetmill LIVE + Smart Scheduler + Jobcards + Production"},{"Role":"Drymill Manager","Username":"drymill","Sees":"Drymill + Stock + Smart Scheduler + Despatch + Jobcards + Production"},{"Role":"Assistant Manager","Username":"assistant","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Despatch + Maintenance + Jobcards + Production"},{"Role":"Foreman","Username":"foreman","Sees":"Smart Scheduler + Wetmill + Drymill + Stock + Despatch + Maintenance + Jobcards + Foreman Today + Production"},{"Role":"Maintenance Manager","Username":"maintenance","Sees":"Maintenance + Jobcards ONLY"},{"Role":"Log Yard Collector","Username":"yard","Sees":"Log Yard ONLY"},{"Role":"Sales Manager","Username":"sales","Sees":"Smart Scheduler + Stock + Sales + Invoices + Quotations + Customers + Despatch"}]),use_container_width=True)
+        st.info("RULE: Orders + Quotes = DEMAND - NEVER blocked by stock (just warn CUT NOW) | Sales + Invoices + Despatch = BLOCKED if no stock | Every edit logged with WHO + TIME in Audit Trail!")
         if st.button("☁️ FORCE SAVE ALL TO SUPABASE NOW"):
-            save_all(); st.success("All saved to Supabase!")
+            audit("MANUAL SAVE", "Admin forced save"); save_all(); st.success("All saved to Supabase!")
         if st.button("🔄 RELOAD FROM SUPABASE"):
             st.session_state.loaded=False; st.rerun()
 if "🧠 Smart Scheduler - Demand vs Supply" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🧠 SMART SCHEDULER - Demand vs Supply")
+        ix+=1; st.subheader("🧠 SMART SCHEDULER - Demand vs Supply - CONNECTED! Demand = Orders + Quotes, Supply = Stock + Kiln")
+        st.info("HOW IT WORKS: Demand comes from Orders + Quotes (even if stock is 0 - that's why you must CUT!). Supply = Stock + In Kiln. Shortage = Demand - Supply. If Shortage > 0, Scheduler says CUT NOW!")
         demand={}
         for o in st.session_state.orders:
             if "Waiting" in str(o.get("Status","")) or "Kiln" in str(o.get("Status","")):
                 if o.get("Items"):
-                    for itm in o["Items"]: demand[itm["Product"]]=demand.get(itm["Product"],0)+int(float(itm["Pieces"]))
-                else: demand[o["Product"]]=demand.get(o["Product"],0)+int(float(o["Pieces"]))
+                    for itm in o["Items"]: demand[(itm["Product"], itm.get("Grade","S5"))]=demand.get((itm["Product"], itm.get("Grade","S5")),0)+int(float(itm["Pieces"]))
+                else: demand[(o["Product"], o.get("Grade","S5"))]=demand.get((o["Product"], o.get("Grade","S5")),0)+int(float(o["Pieces"]))
         for q in st.session_state.quotes:
             if "Waiting" in str(q.get("Status","")) or "Sent" in str(q.get("Status","")):
                 if q.get("Items"):
-                    for itm in q["Items"]: demand[itm["Product"]]=demand.get(itm["Product"],0)+int(float(itm["Pieces"]))
-                else: demand[q["Product"]]=demand.get(q["Product"],0)+int(float(q["Pieces"]))
-        total_demand_pieces=sum(demand.values()); total_demand_vol=sum(vtot(p,n) for p,n in demand.items())
+                    for itm in q["Items"]: demand[(itm["Product"], itm.get("Grade","S5"))]=demand.get((itm["Product"], itm.get("Grade","S5")),0)+int(float(itm["Pieces"]))
+                else: demand[(q["Product"], q.get("Grade","S5"))]=demand.get((q["Product"], q.get("Grade","S5")),0)+int(float(q["Pieces"]))
+        total_demand_pieces=sum(demand.values()); total_demand_vol=sum(vtot(p,n) for (p,g),n in demand.items())
         total_stock_pieces=sum(max(0,int(float(p["Stock (pieces)"]))) if str(p["Stock (pieces)"]).replace(".","",1).replace("-","",1).isdigit() else 0 for p in st.session_state.products); total_stock_vol=sum(vtot(p["Product"],max(0,int(float(p["Stock (pieces)"])))) if str(p["Stock (pieces)"]).replace(".","",1).replace("-","",1).isdigit() else 0 for p in st.session_state.products)
         total_kiln_pieces=sum(int(float(k["Pieces In"])) if str(k["Pieces In"]).replace(".","",1).isdigit() else 0 for k in st.session_state.kiln_logs if "In Kiln" in str(k["Status"]) or "Drying" in str(k["Status"]))
         total_logs_vol=sum(float(x["Total Vol m3"]) if str(x["Total Vol m3"]).replace(".","",1).isdigit() else 0 for x in st.session_state.log_intake)
         a,b,c,d=st.columns(4); a.metric("📦 DEMAND",f"{total_demand_pieces} pieces",f"{total_demand_vol:.2f} m3"); b.metric("📦 SUPPLY - Stock",f"{total_stock_pieces} pieces",f"{total_stock_vol:.2f} m3"); c.metric("🔥 SUPPLY - In Kiln",f"{total_kiln_pieces} pieces","Drying now"); d.metric("🪵 LOGS IN YARD",f"{total_logs_vol:.2f} m3",f"{sum(int(float(x['No. Logs'])) if str(x['No. Logs']).isdigit() else 0 for x in st.session_state.log_intake)} logs")
         rows=[]
-        for prod,dem in demand.items():
-            stk=sum(max(0,int(float(p["Stock (pieces)"]))) if str(p["Stock (pieces)"]).replace(".","",1).replace("-","",1).isdigit() else 0 for p in st.session_state.products if p["Product"]==prod); kiln=kiln_in_of(prod); supply=stk+kiln; shortage=max(0,dem-supply); surplus=max(0,supply-dem)
-            if shortage>0: action="🔴 CUT NOW - Shortage!"; plan=f"Cut {shortage} pieces"
+        for (prod,grade),dem in demand.items():
+            stk=stock_of(prod,grade); kiln=kiln_in_of(prod); supply=stk+kiln; shortage=max(0,dem-supply); surplus=max(0,supply-dem)
+            if shortage>0: action="🔴 CUT NOW - Shortage!"; plan=f"Cut {shortage} pieces {prod} Grade {grade} - Logs needed ~{round(shortage*0.05,1)} logs"
             elif surplus>100: action="🟢 OK - Have Extra"; plan=f"Have {surplus} extra"
             else: action="🟡 OK - Just Enough"; plan="Have enough"
-            rows.append({"Size":prod,"Demand Pieces":dem,"Demand m3":vtot(prod,dem),"Stock Pieces":stk,"In Kiln Pieces":kiln,"Total Supply":supply,"SHORTAGE Pieces":shortage,"SHORTAGE m3":vtot(prod,shortage),"Action":action,"Smart Plan":plan})
+            rows.append({"Size":prod,"Grade":grade,"Demand Pieces":dem,"Demand m3":vtot(prod,dem),"Stock Pieces":stk,"In Kiln Pieces":kiln,"Total Supply":supply,"SHORTAGE Pieces":shortage,"SHORTAGE m3":vtot(prod,shortage),"Action":action,"Smart Plan":plan})
         if rows: st.dataframe(pd.DataFrame(rows),use_container_width=True)
         else: st.success("No demand - All orders done!")
-        st.markdown("### 📋 ALL DEMAND - Customer Orders")
+        st.markdown("### 📋 ALL DEMAND - Customer Orders + Quotes (This is what Scheduler reads!)")
         odisp=[]
         for o in st.session_state.orders:
-            if o.get("Items"): odisp.append({"Date":o["Date"],"Customer":o["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in o["Items"]]),"Volume m3":o["Volume m3"],"Due Date":o["Due Date"],"Priority":o["Priority"],"Status":o["Status"]})
-            else: odisp.append(o)
+            if o.get("Items"): odisp.append({"Type":"ORDER","Date":o["Date"],"Customer":o["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in o["Items"]]),"Volume m3":o["Volume m3"],"Due Date":o["Due Date"],"Priority":o["Priority"],"Status":o["Status"],"Updated By":o.get("Updated By",""),"Updated At":o.get("Updated At","")})
+            else: odisp.append({"Type":"ORDER","Date":o["Date"],"Customer":o["Customer"],"Products":f"{o['Product']} {o.get('Grade','')} x{o['Pieces']}","Volume m3":o["Volume m3"],"Due Date":o["Due Date"],"Priority":o["Priority"],"Status":o["Status"],"Updated By":o.get("Updated By",""),"Updated At":o.get("Updated At","")})
+        for q in st.session_state.quotes:
+            if "Waiting" in str(q.get("Status","")) or "Sent" in str(q.get("Status","")):
+                if q.get("Items"): odisp.append({"Type":"QUOTE (Demand)","Date":q["Date"],"Customer":q["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in q["Items"]]),"Volume m3":q["Volume m3"],"Due Date":q.get("Valid Until",""),"Priority":"Quote","Status":q["Status"],"Updated By":q.get("Updated By",""),"Updated At":q.get("Updated At","")})
+                else: odisp.append({"Type":"QUOTE (Demand)","Date":q["Date"],"Customer":q["Customer"],"Products":f"{q['Product']} {q.get('Grade','')} x{q['Pieces']}","Volume m3":q["Volume m3"],"Due Date":q.get("Valid Until",""),"Priority":"Quote","Status":q["Status"],"Updated By":q.get("Updated By",""),"Updated At":q.get("Updated At","")})
         st.dataframe(pd.DataFrame(odisp),use_container_width=True)
-        st.markdown("### ➕ ADD NEW DEMAND - New Customer Order! (CART - Many Products!)")
+        st.markdown("### ➕ ADD NEW DEMAND - New Customer Order! (CART - Many Products! - DEMAND NEVER BLOCKED BY STOCK!)")
         ocust = cust_picker("CUSTOMER", "o_cust")
-        # FIXED: Use ord_cart which is now guaranteed to exist, not sale_cart_tmp_order
-        ct, cv, cs, cvat = cart_ui("ord_cart", "o_prod", "o_grade", "o_pieces", "o_up", "o_add_cart")
+        ct, cv, cs, cvat = cart_ui("ord_cart", "o_prod", "o_grade", "o_pieces", "o_up", "o_add_cart", mode="demand")
         L("📅 DUE DATE"); odue=st.date_input("",value=date.today()+timedelta(days=3),label_visibility="collapsed",key="o_due")
         L("⚠️ PRIORITY"); oprio=st.selectbox("",["URGENT - Due in 2 days!","Medium - Due in 7 days","Low - Due in 14 days"],label_visibility="collapsed",key="o_prio")
         if st.button("✅ ADD ORDER - DEMAND!"):
             cart = st.session_state.get("ord_cart",[])
             if ocust and cart:
                 nid=st.session_state.ord_c; st.session_state.ord_c+=1
-                nd={}; nd["id"]=nid; nd["Date"]=str(date.today()); nd["Customer"]=ocust; nd["Product"]=cart[0]['Product']; nd["Grade"]=cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in cart]); nd["Volume m3"]=cv; nd["Due Date"]=str(odue); nd["Priority"]=oprio; nd["Status"]="Waiting - Not Cut Yet"; nd["Created By"]=role; nd["Items"]=list(cart)
+                nd={}; nd["id"]=nid; nd["Date"]=str(date.today()); nd["Customer"]=ocust; nd["Product"]=cart[0]['Product']; nd["Grade"]=cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in cart]); nd["Volume m3"]=cv; nd["Due Date"]=str(odue); nd["Priority"]=oprio; nd["Status"]="Waiting - Not Cut Yet"; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str(); nd["Items"]=list(cart)
                 st.session_state.orders.append(nd)
                 if ocust not in st.session_state.customers: st.session_state.customers.append(ocust)
+                audit("CREATE ORDER", f"Order #{nid} for {ocust}: {len(cart)} products, {nd['Pieces']} pieces, R{ct} - Due {odue}")
                 st.session_state["ord_cart"]=[]
-                save_all(); st.success("Order Added + Saved to Supabase!"); st.balloons(); st.rerun()
+                save_all(); st.success("Order Added - Demand Created! Scheduler will now show CUT NOW if shortage! + Logged!"); st.balloons(); st.rerun()
             else: st.error("Pick customer + Add products to cart!")
         edit_del(st.session_state.orders,"ord",[("🔢 CORRECT Pieces","Pieces","number"),("📅 CORRECT Due Date","Due Date","text"),("✅ CORRECT Status","Status","text")])
 if "🪵 Wetmill - LIVE From Log Yard" in tabs:
@@ -492,14 +523,14 @@ if "🪵 Wetmill - LIVE From Log Yard" in tabs:
             if st.form_submit_button("✅ SAVE CUTTING!"):
                 if wlogs>logs_left_n: st.error(f"⛔ BLOCKED! Only {logs_left_n} logs left!")
                 elif wdesc:
-                    nd={}; nd["Date"]=str(wdate); nd["Supplier"]=wsup; nd["Species"]=wspecies; nd["Logs Cut"]=wlogs; nd["Log Vol m3"]=wlog_vol; nd["Machine"]=wmach; nd["Product"]=wprod; nd["Grade"]=wgrade; nd["Green Pieces Out"]=wpieces; nd["Green Vol m3"]=wgreen_vol; nd["Recovery %"]=wrec; nd["To Kiln"]=wkiln; nd["Description"]=wdesc; nd["Cut By"]=role
-                    st.session_state.wetmill_logs.append(nd); save_all(); st.success("Saved + Supabase!"); st.balloons(); st.rerun()
+                    nd={}; nd["Date"]=str(wdate); nd["Supplier"]=wsup; nd["Species"]=wspecies; nd["Logs Cut"]=wlogs; nd["Log Vol m3"]=wlog_vol; nd["Machine"]=wmach; nd["Product"]=wprod; nd["Grade"]=wgrade; nd["Green Pieces Out"]=wpieces; nd["Green Vol m3"]=wgreen_vol; nd["Recovery %"]=wrec; nd["To Kiln"]=wkiln; nd["Description"]=wdesc; nd["Cut By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                    st.session_state.wetmill_logs.append(nd); audit("WETMILL CUT", f"{wlogs} logs -> {wpieces} x {wprod} Grade {wgrade}"); save_all(); st.success("Saved + Logged + Supabase!"); st.balloons(); st.rerun()
                 else: st.error("Write description!")
         edit_del(st.session_state.wetmill_logs,"wet",[("🪚 CORRECT Logs Cut","Logs Cut","number"),("🌿 CORRECT Green Pieces","Green Pieces Out","number"),("🗣️ CORRECT Description","Description","text")])
         st.download_button("📄 Download Wetmill PDF",data=pdf("Wetmill LIVE",[f"{x['Date']} | {x['Supplier']} | Cut {x['Logs Cut']} logs = {x['Log Vol m3']} m3 -> {x['Green Pieces Out']} green Grade {x.get('Grade','S5')} = {x['Green Vol m3']} m3 | {x['Recovery %']}% | {x['Description']}" for x in st.session_state.wetmill_logs]),file_name="wetmill.pdf",mime="application/pdf",key="pdf_wet")
 if "🔥 Drymill + Foreman" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🔥 Drymill + Foreman - ALL Collections")
+        ix+=1; st.subheader("🔥 Drymill + Foreman - ALL Collections - Every save logged with WHO + TIME!")
         sub=st.tabs(["🔥 Kiln","♻️ Kiln Recovery","📝 Yard Counts","🤞 Fingerjoint","✨ Planer","📦 Stacks","🟤 Sawdust"])
         with sub[0]:
             st.markdown("### 🔥 KILN")
@@ -525,8 +556,8 @@ if "🔥 Drymill + Foreman" in tabs:
                 if st.form_submit_button("✅ SAVE KILN LOAD!"):
                     if kdesc and kk:
                         nid=st.session_state.kiln_c; st.session_state.kiln_c+=1
-                        nd={}; nd["id"]=nid; nd["Date In"]=str(k_in); nd["Kiln"]=kk; nd["Product"]=kp; nd["Grade"]=kgrade; nd["Pieces In"]=kpi; nd["Vol In"]=kvi; nd["Temp"]=ktemp; nd["Days"]=kdays; nd["Date Out"]=str(k_out); nd["Pieces Out"]=kpo; nd["Vol Out"]=kvo; nd["Moisture"]=kmo; nd["Status"]=kst; nd["Description"]=kdesc; nd["Created By"]=role
-                        st.session_state.kiln_logs.append(nd); save_all(); st.success("Saved Kiln + Supabase!"); st.balloons(); st.rerun()
+                        nd={}; nd["id"]=nid; nd["Date In"]=str(k_in); nd["Kiln"]=kk; nd["Product"]=kp; nd["Grade"]=kgrade; nd["Pieces In"]=kpi; nd["Vol In"]=kvi; nd["Temp"]=ktemp; nd["Days"]=kdays; nd["Date Out"]=str(k_out); nd["Pieces Out"]=kpo; nd["Vol Out"]=kvo; nd["Moisture"]=kmo; nd["Status"]=kst; nd["Description"]=kdesc; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.kiln_logs.append(nd); audit("KILN LOAD", f"{kk}: {kpi} x {kp} Grade {kgrade}"); save_all(); st.success("Saved Kiln + Logged + Supabase!"); st.balloons(); st.rerun()
                     else: st.error("Fill Kiln + Description!")
             st.dataframe(pd.DataFrame(st.session_state.kiln_logs),use_container_width=True)
         with sub[1]:
@@ -546,8 +577,8 @@ if "🔥 Drymill + Foreman" in tabs:
                 if st.form_submit_button("✅ SAVE KILN RECOVERY!"):
                     if rdesc:
                         nid=st.session_state.rec_c; st.session_state.rec_c+=1
-                        nd={}; nd["id"]=nid; nd["Date"]=str(rdate); nd["Kiln"]=rk; nd["Product"]=rp; nd["Grade"]=rgrade; nd["Green Vol m3"]=rg; nd["Dry Vol m3"]=rd; nd["Recovery %"]=rpct; nd["Loss m3"]=rloss; nd["Description"]=rdesc; nd["Created By"]=role
-                        st.session_state.kiln_rec.append(nd); save_all(); st.success("Saved + Supabase!"); st.balloons(); st.rerun()
+                        nd={}; nd["id"]=nid; nd["Date"]=str(rdate); nd["Kiln"]=rk; nd["Product"]=rp; nd["Grade"]=rgrade; nd["Green Vol m3"]=rg; nd["Dry Vol m3"]=rd; nd["Recovery %"]=rpct; nd["Loss m3"]=rloss; nd["Description"]=rdesc; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.kiln_rec.append(nd); audit("KILN RECOVERY", f"{rk}: {rg} -> {rd} m3 = {rpct}%"); save_all(); st.success("Saved + Logged + Supabase!"); st.balloons(); st.rerun()
                     else: st.error("Write description!")
             st.dataframe(pd.DataFrame(st.session_state.kiln_rec),use_container_width=True)
             edit_del(st.session_state.kiln_rec,"rec",[("🌿 CORRECT Green Vol","Green Vol m3","number"),("☀️ CORRECT Dry Vol","Dry Vol m3","number"),("🗣️ CORRECT Description","Description","text")])
@@ -569,8 +600,8 @@ if "🔥 Drymill + Foreman" in tabs:
                 L("🗣️ WHAT YOU SAW"); ydesc=st.text_area("",label_visibility="collapsed",key="y_desc")
                 if st.form_submit_button("✅ SAVE YARD COUNT!"):
                     if ydesc:
-                        nd={}; nd["Date"]=str(ydate); nd["Product"]=yprod; nd["Grade"]=ygrade; nd["Counted Pieces"]=ycnt; nd["Volume m3"]=ycv; nd["Sold Pieces"]=ysold; nd["Sold Vol m3"]=ysv; nd["Description"]=f"{ywhere} - {ywhat} - {yhow} - {ydesc}"; nd["Collected By"]=role
-                        st.session_state.yard_logs.append(nd); save_all(); st.success("Saved + Supabase!"); st.balloons(); st.rerun()
+                        nd={}; nd["Date"]=str(ydate); nd["Product"]=yprod; nd["Grade"]=ygrade; nd["Counted Pieces"]=ycnt; nd["Volume m3"]=ycv; nd["Sold Pieces"]=ysold; nd["Sold Vol m3"]=ysv; nd["Description"]=f"{ywhere} - {ywhat} - {yhow} - {ydesc}"; nd["Collected By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.yard_logs.append(nd); audit("YARD COUNT", f"{yprod} Grade {ygrade}: Counted {ycnt}"); save_all(); st.success("Saved + Logged + Supabase!"); st.balloons(); st.rerun()
                     else: st.error("Write what you saw!")
             st.dataframe(pd.DataFrame(st.session_state.yard_logs),use_container_width=True)
             edit_del(st.session_state.yard_logs,"yard",[("🔢 CORRECT Counted","Counted Pieces","number"),("🗣️ CORRECT Description","Description","text")])
@@ -587,8 +618,8 @@ if "🔥 Drymill + Foreman" in tabs:
                 L("🗣️ DESCRIPTION"); fjdesc=st.text_area("",label_visibility="collapsed",key="fj_desc")
                 if st.form_submit_button("✅ SAVE FINGERJOINT!"):
                     if fjdesc:
-                        nd={}; nd["Date"]=str(fjdate); nd["Product"]=fjprod; nd["Grade"]=fjgrade; nd["Shorts In Pieces"]=fjin; nd["Shorts Vol m3"]=round(vtot(fjprod,fjin)*0.5,2); nd["Joined Out Pieces"]=fjout; nd["Joined Out Vol m3"]=vtot(fjprod,fjout); nd["Description"]=fjdesc; nd["Collected By"]=role
-                        st.session_state.fj_logs.append(nd); save_all(); st.success("Saved + Supabase!"); st.balloons(); st.rerun()
+                        nd={}; nd["Date"]=str(fjdate); nd["Product"]=fjprod; nd["Grade"]=fjgrade; nd["Shorts In Pieces"]=fjin; nd["Shorts Vol m3"]=round(vtot(fjprod,fjin)*0.5,2); nd["Joined Out Pieces"]=fjout; nd["Joined Out Vol m3"]=vtot(fjprod,fjout); nd["Description"]=fjdesc; nd["Collected By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.fj_logs.append(nd); audit("FINGERJOINT", f"{fjprod} Grade {fjgrade}: {fjin} shorts -> {fjout} joined"); save_all(); st.success("Saved + Logged + Supabase!"); st.balloons(); st.rerun()
                     else: st.error("Write description!")
             st.dataframe(pd.DataFrame(st.session_state.fj_logs),use_container_width=True)
             edit_del(st.session_state.fj_logs,"fj",[("🪓 CORRECT Shorts In","Shorts In Pieces","number"),("🤞 CORRECT Joined Out","Joined Out Pieces","number"),("🗣️ CORRECT Description","Description","text")])
@@ -606,8 +637,8 @@ if "🔥 Drymill + Foreman" in tabs:
                 L("🗣️ DESCRIPTION"); pldesc=st.text_area("",label_visibility="collapsed",key="pl_desc")
                 if st.form_submit_button("✅ SAVE PLANER!"):
                     if pldesc:
-                        nd={}; nd["Date"]=str(pldate); nd["Product"]=plprod; nd["Grade"]=plgrade; nd["Rough In Pieces"]=plin; nd["Rough Vol m3"]=vtot(plprod,plin); nd["Planed Out Pieces"]=plout; nd["Planed Out Vol m3"]=vtot(plprod,plout); nd["Rejected"]=plrej; nd["Description"]=pldesc; nd["Collected By"]=role
-                        st.session_state.planer_logs.append(nd); save_all(); st.success("Saved + Supabase!"); st.balloons(); st.rerun()
+                        nd={}; nd["Date"]=str(pldate); nd["Product"]=plprod; nd["Grade"]=plgrade; nd["Rough In Pieces"]=plin; nd["Rough Vol m3"]=vtot(plprod,plin); nd["Planed Out Pieces"]=plout; nd["Planed Out Vol m3"]=vtot(plprod,plout); nd["Rejected"]=plrej; nd["Description"]=pldesc; nd["Collected By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.planer_logs.append(nd); audit("PLANER", f"{plprod} Grade {plgrade}: {plin} rough -> {plout} planed"); save_all(); st.success("Saved + Logged + Supabase!"); st.balloons(); st.rerun()
                     else: st.error("Write description!")
             st.dataframe(pd.DataFrame(st.session_state.planer_logs),use_container_width=True)
             edit_del(st.session_state.planer_logs,"pl",[("🌿 CORRECT Rough In","Rough In Pieces","number"),("✨ CORRECT Planed Out","Planed Out Pieces","number"),("🗣️ CORRECT Description","Description","text")])
@@ -625,8 +656,8 @@ if "🔥 Drymill + Foreman" in tabs:
                 L("🗣️ DESCRIPTION"); sdesc=st.text_area("",label_visibility="collapsed",key="st_desc")
                 if st.form_submit_button("✅ SAVE STACKS!"):
                     if sdesc and sloc:
-                        nd={}; nd["Date"]=str(sdate); nd["Product"]=sprod; nd["Grade"]=sgrade; nd["Location"]=sloc; nd["No. Stacks"]=sno; nd["Pieces per Stack"]=sper; nd["Total Pieces"]=stot; nd["Total Vol m3"]=vtot(sprod,stot); nd["Description"]=sdesc; nd["Collected By"]=role
-                        st.session_state.stack_logs.append(nd); save_all(); st.success("Saved + Supabase!"); st.balloons(); st.rerun()
+                        nd={}; nd["Date"]=str(sdate); nd["Product"]=sprod; nd["Grade"]=sgrade; nd["Location"]=sloc; nd["No. Stacks"]=sno; nd["Pieces per Stack"]=sper; nd["Total Pieces"]=stot; nd["Total Vol m3"]=vtot(sprod,stot); nd["Description"]=sdesc; nd["Collected By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.stack_logs.append(nd); audit("STACKS", f"{sprod} Grade {sgrade}: {stot} pieces at {sloc}"); save_all(); st.success("Saved + Logged + Supabase!"); st.balloons(); st.rerun()
                     else: st.error("Fill Location + Description!")
             st.dataframe(pd.DataFrame(st.session_state.stack_logs),use_container_width=True)
             edit_del(st.session_state.stack_logs,"st",[("📦 CORRECT No. Stacks","No. Stacks","number"),("🔢 CORRECT Pieces per Stack","Pieces per Stack","number"),("📍 CORRECT Location","Location","text")])
@@ -646,14 +677,14 @@ if "🔥 Drymill + Foreman" in tabs:
                 L("🗣️ DESCRIPTION"); sddesc=st.text_area("",label_visibility="collapsed",key="sd_desc")
                 if st.form_submit_button("✅ SAVE SAWDUST!"):
                     if sddesc:
-                        nd={}; nd["Date"]=str(sddate); nd["Source"]=sdsrc; nd["Amount Kg"]=sdkg; nd["Amount Tons"]=sdtons; nd["Sold / Used For"]=sdused; nd["Price R"]=sdprice; nd["Description"]=sddesc; nd["Collected By"]=role
-                        st.session_state.sawdust.append(nd); save_all(); st.success("Saved + Supabase!"); st.balloons(); st.rerun()
+                        nd={}; nd["Date"]=str(sddate); nd["Source"]=sdsrc; nd["Amount Kg"]=sdkg; nd["Amount Tons"]=sdtons; nd["Sold / Used For"]=sdused; nd["Price R"]=sdprice; nd["Description"]=sddesc; nd["Collected By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.sawdust.append(nd); audit("SAWDUST", f"{sdkg} Kg from {sdsrc} - {sdused} R{sdprice}"); save_all(); st.success("Saved + Logged + Supabase!"); st.balloons(); st.rerun()
                     else: st.error("Write description!")
             st.dataframe(pd.DataFrame(st.session_state.sawdust),use_container_width=True)
             edit_del(st.session_state.sawdust,"sd",[("⚖️ CORRECT Kg","Amount Kg","number"),("💰 CORRECT Price","Price R","number"),("🗣️ CORRECT Description","Description","text")])
 if "📦 Stock" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("📦 Stock - TOP-UP + FILTER + SUPABASE!")
+        ix+=1; st.subheader("📦 Stock - TOP-UP + FILTER + AUDIT (Who + When) + SUPABASE!")
         df=pd.DataFrame(prod_vol()); st.metric("TOTAL STOCK",f"{round(df['Volume m3'].sum(),2)} m3",f"{int(df['Pieces'].sum())} pieces"); st.dataframe(df,use_container_width=True)
         gf=st.selectbox("Filter by Grade", ["All Grades"]+GRADES)
         if gf!="All Grades": st.dataframe(df[df["Grade"]==gf],use_container_width=True)
@@ -669,16 +700,16 @@ if "📦 Stock" in tabs:
                     found=False
                     for p in st.session_state.products:
                         if p["Product"]==prod_new and p.get("Grade")==ng:
-                            old=int(float(p["Stock (pieces)"])); p["Stock (pieces)"]=old+sk; p["Price per piece R"]=pr; p["Status"]="✅ In Stock" if p["Stock (pieces)"]>50 else "⚠️ Low"; found=True; st.success(f"✅ TOP-UP DONE! {prod_new} Grade {ng}: {old} + {sk} = {p['Stock (pieces)']} pieces!"); break
+                            old=int(float(p["Stock (pieces)"])); p["Stock (pieces)"]=old+sk; p["Price per piece R"]=pr; p["Status"]="✅ In Stock" if p["Stock (pieces)"]>50 else "⚠️ Low"; p["Updated By"]=role; p["Updated At"]=now_str(); found=True; audit("STOCK TOP-UP", f"{prod_new} Grade {ng}: {old} + {sk} = {p['Stock (pieces)']} pieces, Price R{pr}"); st.success(f"✅ TOP-UP DONE! {prod_new} Grade {ng}: {old} + {sk} = {p['Stock (pieces)']} pieces! Logged: {role} at {now_str()}"); break
                     if not found:
-                        nd={}; nd["Product"]=prod_new; nd["Grade"]=ng; nd["Timber"]="Pine"; nd["Stock (pieces)"]=max(0,sk); nd["Price per piece R"]=pr; nd["Status"]="✅ In Stock" if sk>0 else "❌ Out"
-                        st.session_state.products.append(nd); st.success(f"✅ NEW PRODUCT ADDED! {prod_new} Grade {ng} = {sk} pieces!")
+                        nd={}; nd["Product"]=prod_new; nd["Grade"]=ng; nd["Timber"]="Pine"; nd["Stock (pieces)"]=max(0,sk); nd["Price per piece R"]=pr; nd["Status"]="✅ In Stock" if sk>0 else "❌ Out"; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                        st.session_state.products.append(nd); audit("NEW PRODUCT", f"{prod_new} Grade {ng} = {sk} pieces, R{pr}"); st.success(f"✅ NEW PRODUCT ADDED! {prod_new} Grade {ng} = {sk} pieces!")
                     save_all(); st.rerun()
                 elif sk==0: st.error("Add more than 0!")
                 else: st.error("Pick a product!")
         if st.session_state.products:
-            L("✏️ EDIT / DELETE Product")
-            pidx=st.number_input("",min_value=0,max_value=len(st.session_state.products)-1,value=0,label_visibility="collapsed",key="prod_ix"); curp=st.session_state.products[pidx]; st.info(f"Editing: {curp['Product']} Grade {curp.get('Grade','S5')} - Stock: {max(0,int(float(curp['Stock (pieces)'])))}")
+            L("✏️ EDIT / DELETE Product - Logged!")
+            pidx=st.number_input("",min_value=0,max_value=len(st.session_state.products)-1,value=0,label_visibility="collapsed",key="prod_ix"); curp=st.session_state.products[pidx]; st.info(f"Editing: {curp['Product']} Grade {curp.get('Grade','S5')} - Stock: {max(0,int(float(curp['Stock (pieces)'])))} | Last Edited By: {curp.get('Updated By','?')} at {curp.get('Updated At','?')}")
             a,b,c,d=st.columns(4)
             with a: L("🪵 CORRECT Size"); fpn=st.text_input("",value=curp["Product"],label_visibility="collapsed",key="fpn")
             with b: L("🏷️ CORRECT Grade"); fgr=st.selectbox("",GRADES,index=GRADES.index(curp.get("Grade","S5")),label_visibility="collapsed",key="fgr")
@@ -686,26 +717,26 @@ if "📦 Stock" in tabs:
             with d: L("💰 CORRECT Price Incl VAT"); fpp=st.number_input("",min_value=0,value=max(0,int(float(curp["Price per piece R"]))),label_visibility="collapsed",key="fpp")
             x,y=st.columns(2)
             with x:
-                if st.button("✅ SAVE EDIT - Product",key="save_prod"): st.session_state.products[pidx].update({"Product":fpn,"Grade":fgr,"Stock (pieces)":max(0,fps),"Price per piece R":max(0,fpp),"Status":"❌ Out" if fps==0 else ("⚠️ Low" if fps<=50 else "✅ In Stock")}); save_all(); st.success("Edited + Saved to Supabase!"); st.rerun()
+                if st.button("✅ SAVE EDIT - Product",key="save_prod"): old_stock=curp["Stock (pieces)"]; st.session_state.products[pidx].update({"Product":fpn,"Grade":fgr,"Stock (pieces)":max(0,fps),"Price per piece R":max(0,fpp),"Status":"❌ Out" if fps==0 else ("⚠️ Low" if fps<=50 else "✅ In Stock"),"Updated By":role,"Updated At":now_str()}); audit("EDIT PRODUCT", f"{fpn} Grade {fgr}: Stock {old_stock} -> {fps}, Price R{fpp}"); save_all(); st.success(f"Edited + Logged: {role} at {now_str()} + Saved to Supabase!"); st.rerun()
             with y:
-                if st.button("🗑️ DELETE PRODUCT",key="del_prod"): st.session_state.products.pop(pidx); save_all(); st.success("Deleted + Saved to Supabase!"); st.rerun()
+                if st.button("🗑️ DELETE PRODUCT",key="del_prod"): audit("DELETE PRODUCT", f"Deleted {curp['Product']} Grade {curp.get('Grade','')} Stock {curp['Stock (pieces)']}"); st.session_state.products.pop(pidx); save_all(); st.success("Deleted + Logged + Saved to Supabase!"); st.rerun()
 if "💰 Sales" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("💰 Sales - MULTI-PRODUCT CART! + STOCK GUARD + SUPABASE!")
+        ix+=1; st.subheader("💰 Sales - MULTI-PRODUCT CART! + STOCK GUARD (Sales BLOCKED if no stock) + AUDIT + SUPABASE!")
         dfs=pd.DataFrame(st.session_state.sales_logs); tr=pd.to_numeric(dfs["Total R"], errors="coerce").sum() if len(dfs)>0 else 0; tv=round(pd.to_numeric(dfs["Volume m3"], errors="coerce").sum(),2) if len(dfs)>0 else 0; ow=dfs[dfs["Payment"].str.contains("Credit|Owes",na=False)]["Total R"].sum() if len(dfs)>0 else 0
         a,b,c,d=st.columns(4); a.metric("Total Sales",f"R{tr}",f"{tv} m3"); b.metric("Owing",f"R{ow}"); c.metric("Customers",f"{len(st.session_state.customers)}"); d.metric("Despatched",f"{len(st.session_state.despatch_logs)} trucks")
         if len(dfs)>0:
             sdisp=[]
             for s in st.session_state.sales_logs:
-                if s.get("Items"): sdisp.append({"Date":s["Date"],"Customer":s["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in s["Items"]]),"Volume m3":s["Volume m3"],"Total R":s["Total R"],"Payment":s["Payment"]})
-                else: sdisp.append(s)
+                if s.get("Items"): sdisp.append({"Date":s["Date"],"Customer":s["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in s["Items"]]),"Volume m3":s["Volume m3"],"Total R":s["Total R"],"Payment":s["Payment"],"Updated By":s.get("Updated By",""),"Updated At":s.get("Updated At","")})
+                else: sdisp.append({**s,"Updated By":s.get("Updated By",""),"Updated At":s.get("Updated At","")})
             st.dataframe(pd.DataFrame(sdisp),use_container_width=True)
-        st.markdown("### 🛒 RECORD SALE - CART - Many Products, ONE Sale!")
+        st.markdown("### 🛒 RECORD SALE - CART - Many Products, ONE Sale! - BLOCKED if no stock (Correct for Sales!)")
         scust = cust_picker("CUSTOMER", "sale_cust")
         L("📅 DATE"); sdate=st.date_input("",value=date.today(),label_visibility="collapsed",key="sale_date")
         L("💰 PAYMENT"); pay=st.selectbox("",["Cash","Credit - Owes"],label_visibility="collapsed",key="sale_pay")
         L("🧾 MAKE INVOICE TOO?"); mk=st.selectbox("",["Yes - Make Invoice Too","No - Just Sale"],label_visibility="collapsed",key="sale_mk")
-        ct, cv, cs, cvat = cart_ui("sale_cart", "sale_prod", "sale_grade", "sale_qty", "sale_up", "sale_add_cart")
+        ct, cv, cs, cvat = cart_ui("sale_cart", "sale_prod", "sale_grade", "sale_qty", "sale_up", "sale_add_cart", mode="block")
         if st.session_state.sale_cart:
             if st.button("✅ RECORD SALE WITH ALL CART ITEMS!", key="sale_create_cart"):
                 if not scust: st.error("Pick customer!")
@@ -715,32 +746,33 @@ if "💰 Sales" in tabs:
                         if int(float(itm['Pieces'])) > stock_of(itm['Product'], itm['Grade']): st.error(f"⛔ BLOCKED! {itm['Product']} Grade {itm['Grade']}: Have {stock_of(itm['Product'], itm['Grade'])}, Want {itm['Pieces']}"); blocked=True
                     if not blocked:
                         if scust not in st.session_state.customers: st.session_state.customers.append(scust)
-                        nd={}; nd["Date"]=str(sdate); nd["Customer"]=scust; nd["Product"]=st.session_state.sale_cart[0]['Product']; nd["Grade"]=st.session_state.sale_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.sale_cart]); nd["Volume m3"]=cv; nd["Price/piece R"]=st.session_state.sale_cart[0]['Price/piece R']; nd["Subtotal"]=cs; nd["VAT"]=cvat; nd["Total R"]=ct; nd["Payment"]=pay; nd["Sold By"]=role; nd["Items"]=list(st.session_state.sale_cart)
+                        nd={}; nd["Date"]=str(sdate); nd["Customer"]=scust; nd["Product"]=st.session_state.sale_cart[0]['Product']; nd["Grade"]=st.session_state.sale_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.sale_cart]); nd["Volume m3"]=cv; nd["Price/piece R"]=st.session_state.sale_cart[0]['Price/piece R']; nd["Subtotal"]=cs; nd["VAT"]=cvat; nd["Total R"]=ct; nd["Payment"]=pay; nd["Sold By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str(); nd["Items"]=list(st.session_state.sale_cart)
                         st.session_state.sales_logs.append(nd)
-                        for itm in st.session_state.sale_cart: deduct_stock(itm['Product'], itm['Grade'], int(float(itm['Pieces'])))
+                        for itm in st.session_state.sale_cart: deduct_stock(itm['Product'], itm['Grade'], int(float(itm['Pieces'])), reason=f"Sale to {scust}")
+                        audit("SALE", f"Sale to {scust}: {len(nd['Items'])} products, {nd['Pieces']} pieces, R{ct} - {pay}")
                         if mk=="Yes - Make Invoice Too":
                             ino=f"INV-{st.session_state.inv_c:03d}"; st.session_state.inv_c+=1
-                            nd2={}; nd2["Invoice No"]=ino; nd2["Date"]=str(sdate); nd2["Customer"]=scust; nd2["Product"]=nd["Product"]; nd2["Grade"]=nd["Grade"]; nd2["Pieces"]=nd["Pieces"]; nd2["Volume m3"]=cv; nd2["Price/piece R"]=nd["Price/piece R"]; nd2["Subtotal"]=cs; nd2["VAT"]=cvat; nd2["Total R"]=ct; nd2["Payment"]=pay; nd2["Status"]="Paid" if pay=="Cash" else "Unpaid - Owes"; nd2["Created By"]=role; nd2["Items"]=list(st.session_state.sale_cart)
-                            st.session_state.invoices.append(nd2); st.success(f"SALE + INVOICE {ino} SAVED! {len(nd['Items'])} products!")
+                            nd2={}; nd2["Invoice No"]=ino; nd2["Date"]=str(sdate); nd2["Customer"]=scust; nd2["Product"]=nd["Product"]; nd2["Grade"]=nd["Grade"]; nd2["Pieces"]=nd["Pieces"]; nd2["Volume m3"]=cv; nd2["Price/piece R"]=nd["Price/piece R"]; nd2["Subtotal"]=cs; nd2["VAT"]=cvat; nd2["Total R"]=ct; nd2["Payment"]=pay; nd2["Status"]="Paid" if pay=="Cash" else "Unpaid - Owes"; nd2["Created By"]=role; nd2["Updated By"]=role; nd2["Updated At"]=now_str(); nd2["Items"]=list(st.session_state.sale_cart)
+                            st.session_state.invoices.append(nd2); audit("INVOICE FROM SALE", f"{ino} for {scust} R{ct}"); st.success(f"SALE + INVOICE {ino} SAVED! {len(nd['Items'])} products!")
                         else: st.success("SALE SAVED!")
                         st.session_state.sale_cart=[]; save_all(); st.balloons(); st.rerun()
         if st.session_state.sales_logs: edit_del(st.session_state.sales_logs,"sale",[("🔢 CORRECT Pieces","Pieces","number"),("💰 CORRECT Total R","Total R","number"),("👤 CORRECT Customer","Customer","text")])
 if "🧾 Invoices" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🧾 Invoices - MULTI-PRODUCT CART! ONE Invoice, Many Products! + STOCK GUARD + SUPABASE!")
+        ix+=1; st.subheader("🧾 Invoices - MULTI-PRODUCT CART! ONE Invoice, Many Products! + STOCK GUARD + AUDIT + SUPABASE!")
         dfi=pd.DataFrame(st.session_state.invoices); ti=pd.to_numeric(dfi["Total R"], errors="coerce").sum() if len(dfi)>0 else 0; un=dfi[dfi["Status"].str.contains("Unpaid|Owes",na=False)]["Total R"].sum() if len(dfi)>0 else 0; pd_=dfi[dfi["Status"]=="Paid"]["Total R"].sum() if len(dfi)>0 else 0
         a,b,c,d=st.columns(4); a.metric("Total",f"R{ti}",f"{len(dfi)}"); b.metric("Paid",f"R{pd_}"); c.metric("Unpaid",f"R{un}"); d.metric("Next",f"INV-{st.session_state.inv_c:03d}")
         if len(dfi)>0:
             show=[]
             for inv in st.session_state.invoices:
-                if inv.get('Items'): show.append({"Invoice No":inv['Invoice No'],"Date":inv['Date'],"Customer":inv['Customer'],"Products":f"{len(inv['Items'])} products: "+", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in inv['Items']]),"Volume m3":inv.get('Volume m3',0),"Total R":inv['Total R'],"Status":inv['Status']})
-                else: show.append({"Invoice No":inv['Invoice No'],"Date":inv['Date'],"Customer":inv['Customer'],"Products":f"{inv['Product']} {inv.get('Grade','')} x{inv['Pieces']}","Volume m3":inv.get('Volume m3',0),"Total R":inv['Total R'],"Status":inv['Status']})
+                if inv.get('Items'): show.append({"Invoice No":inv['Invoice No'],"Date":inv['Date'],"Customer":inv['Customer'],"Products":f"{len(inv['Items'])} products: "+", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in inv['Items']]),"Volume m3":inv.get('Volume m3',0),"Total R":inv['Total R'],"Status":inv['Status'],"Updated By":inv.get("Updated By",""),"Updated At":inv.get("Updated At","")})
+                else: show.append({"Invoice No":inv['Invoice No'],"Date":inv['Date'],"Customer":inv['Customer'],"Products":f"{inv['Product']} {inv.get('Grade','')} x{inv['Pieces']}","Volume m3":inv.get('Volume m3',0),"Total R":inv['Total R'],"Status":inv['Status'],"Updated By":inv.get("Updated By",""),"Updated At":inv.get("Updated At","")})
             st.dataframe(pd.DataFrame(show),use_container_width=True)
         st.markdown("### 🛒 STEP 1 - ADD PRODUCTS TO CART")
         icust = cust_picker("CUSTOMER", "inv_cust")
         L("📅 DATE"); idate=st.date_input("",value=date.today(),label_visibility="collapsed",key="inv_date")
         L("💰 PAYMENT"); ipay=st.selectbox("",["Cash","Credit - Owes"],label_visibility="collapsed",key="inv_pay")
-        ct, cv, cs, cvat = cart_ui("inv_cart", "inv_prod", "inv_grade", "inv_qty", "inv_up", "inv_add_cart")
+        ct, cv, cs, cvat = cart_ui("inv_cart", "inv_prod", "inv_grade", "inv_qty", "inv_up", "inv_add_cart", mode="block")
         if st.session_state.inv_cart:
             if st.button("✅ CREATE INVOICE WITH ALL CART ITEMS!", key="create_inv_cart"):
                 if not icust: st.error("Pick customer!")
@@ -750,45 +782,47 @@ if "🧾 Invoices" in tabs:
                         if int(float(itm['Pieces'])) > stock_of(itm['Product'], itm['Grade']): st.error(f"⛔ BLOCKED! {itm['Product']} Grade {itm['Grade']}: Have {stock_of(itm['Product'], itm['Grade'])}, Want {itm['Pieces']}"); blocked=True
                     if not blocked:
                         ino_prev=f"INV-{st.session_state.inv_c:03d}"
-                        nd={}; nd["Invoice No"]=ino_prev; nd["Date"]=str(idate); nd["Customer"]=icust; nd["Product"]=st.session_state.inv_cart[0]['Product']; nd["Grade"]=st.session_state.inv_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.inv_cart]); nd["Volume m3"]=cv; nd["Price/piece R"]=st.session_state.inv_cart[0]['Price/piece R']; nd["Subtotal"]=cs; nd["VAT"]=cvat; nd["Total R"]=ct; nd["Payment"]=ipay; nd["Status"]="Paid" if ipay=="Cash" else "Unpaid - Owes"; nd["Created By"]=role; nd["Items"]=list(st.session_state.inv_cart)
+                        nd={}; nd["Invoice No"]=ino_prev; nd["Date"]=str(idate); nd["Customer"]=icust; nd["Product"]=st.session_state.inv_cart[0]['Product']; nd["Grade"]=st.session_state.inv_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.inv_cart]); nd["Volume m3"]=cv; nd["Price/piece R"]=st.session_state.inv_cart[0]['Price/piece R']; nd["Subtotal"]=cs; nd["VAT"]=cvat; nd["Total R"]=ct; nd["Payment"]=ipay; nd["Status"]="Paid" if ipay=="Cash" else "Unpaid - Owes"; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str(); nd["Items"]=list(st.session_state.inv_cart)
                         if icust not in st.session_state.customers: st.session_state.customers.append(icust)
                         st.session_state.invoices.append(nd); st.session_state.inv_c+=1
-                        for itm in st.session_state.inv_cart: deduct_stock(itm['Product'], itm['Grade'], int(float(itm['Pieces'])))
-                        nd2={}; nd2["Date"]=str(idate); nd2["Customer"]=icust; nd2["Product"]=nd["Product"]; nd2["Grade"]=nd["Grade"]; nd2["Pieces"]=nd["Pieces"]; nd2["Volume m3"]=cv; nd2["Price/piece R"]=nd["Price/piece R"]; nd2["Subtotal"]=cs; nd2["VAT"]=cvat; nd2["Total R"]=ct; nd2["Payment"]=ipay; nd2["Sold By"]=role; nd2["Items"]=list(st.session_state.inv_cart)
+                        for itm in st.session_state.inv_cart: deduct_stock(itm['Product'], itm['Grade'], int(float(itm['Pieces'])), reason=f"Invoice {ino_prev} to {icust}")
+                        nd2={}; nd2["Date"]=str(idate); nd2["Customer"]=icust; nd2["Product"]=nd["Product"]; nd2["Grade"]=nd["Grade"]; nd2["Pieces"]=nd["Pieces"]; nd2["Volume m3"]=cv; nd2["Price/piece R"]=nd["Price/piece R"]; nd2["Subtotal"]=cs; nd2["VAT"]=cvat; nd2["Total R"]=ct; nd2["Payment"]=ipay; nd2["Sold By"]=role; nd2["Updated By"]=role; nd2["Updated At"]=now_str(); nd2["Items"]=list(st.session_state.inv_cart)
                         st.session_state.sales_logs.append(nd2)
+                        audit("CREATE INVOICE", f"{ino_prev} for {icust}: {len(nd['Items'])} products, R{ct} - {ipay}")
                         st.session_state.inv_cart=[]
-                        save_all(); st.success(f"Invoice {ino_prev} created with {len(nd['Items'])} products! + Supabase!"); st.balloons(); st.rerun()
+                        save_all(); st.success(f"Invoice {ino_prev} created with {len(nd['Items'])} products! + Logged + Supabase!"); st.balloons(); st.rerun()
         if st.session_state.invoices:
             L("Which Invoice To Print?"); iix=st.number_input("",min_value=0,max_value=len(st.session_state.invoices)-1,value=0,label_visibility="collapsed",key="inv_print_ix"); curi=st.session_state.invoices[iix]
-            if curi.get('Items'): st.info(f"{curi['Invoice No']} - {curi['Customer']} - {len(curi['Items'])} products: "+", ".join([f"{x['Product']} {x['Grade']} x{x['Pieces']}" for x in curi['Items']])+" - R{curi['Total R']}")
+            if curi.get('Items'): st.info(f"{curi['Invoice No']} - {curi['Customer']} - {len(curi['Items'])} products: "+", ".join([f"{x['Product']} {x['Grade']} x{x['Pieces']}" for x in curi['Items']])+" - R{curi['Total R']} | Created By {curi.get('Updated By','')} at {curi.get('Updated At','')}")
             else: st.info(f"{curi['Invoice No']} - {curi['Customer']} - {curi['Product']} Grade {curi.get('Grade','S5')} - R{curi['Total R']} Incl VAT")
             st.download_button("📄 Download BEAUTIFUL Invoice PDF - Multi-Product!",data=inv_pdf(curi),file_name=f"{curi['Invoice No']}.pdf",mime="application/pdf",key=f"pdf_inv_{iix}")
             edit_del(st.session_state.invoices,"inv",[("🔢 CORRECT Pieces","Pieces","number"),("💰 CORRECT Total R","Total R","number"),("✅ CORRECT Status","Status","text")])
 if "📋 Quotations" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("📋 Quotations - MULTI-PRODUCT CART! + GRADE + VAT + SUPABASE!")
+        ix+=1; st.subheader("📋 Quotations - MULTI-PRODUCT CART! DEMAND NEVER BLOCKED! + GRADE + VAT + AUDIT + SUPABASE!")
+        st.info("Quotes = Demand! You CAN quote even if stock is 0 - Scheduler will show CUT NOW! Stock NOT deducted for Quote!")
         dfq=pd.DataFrame(st.session_state.quotes); a,b,c=st.columns(3); a.metric("Total Quotes",f"{len(dfq)}",f"R{pd.to_numeric(dfq['Total R'], errors='coerce').sum() if len(dfq)>0 else 0}"); b.metric("Waiting",f"{len(dfq[dfq['Status'].str.contains('Waiting|Sent',na=False)]) if len(dfq)>0 else 0}"); c.metric("Next",f"QT-{st.session_state.qt_c:03d}")
         if len(dfq)>0:
             qdisp=[]
             for q in st.session_state.quotes:
-                if q.get("Items"): qdisp.append({"Quote No":q["Quote No"],"Date":q["Date"],"Customer":q["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in q["Items"]]),"Volume m3":q["Volume m3"],"Total R":q["Total R"],"Status":q["Status"]})
-                else: qdisp.append(q)
+                if q.get("Items"): qdisp.append({"Quote No":q["Quote No"],"Date":q["Date"],"Customer":q["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in q["Items"]]),"Volume m3":q["Volume m3"],"Total R":q["Total R"],"Status":q["Status"],"Updated By":q.get("Updated By",""),"Updated At":q.get("Updated At","")})
+                else: qdisp.append({**q,"Updated By":q.get("Updated By",""),"Updated At":q.get("Updated At","")})
             st.dataframe(pd.DataFrame(qdisp),use_container_width=True)
-        st.markdown("### 🛒 CREATE QUOTATION - CART!")
+        st.markdown("### 🛒 CREATE QUOTATION - CART - DEMAND, NOT BLOCKED!")
         qcust = cust_picker("CUSTOMER", "q_cust")
         L("📅 DATE"); qdate=st.date_input("",value=date.today(),label_visibility="collapsed",key="q_date")
         L("📅 VALID UNTIL"); qvalid=st.date_input("",value=date.today(),label_visibility="collapsed",key="q_valid")
         L("🗣️ NOTES"); qnotes=st.text_area("",label_visibility="collapsed",key="q_notes")
-        ct, cv, cs, cvat = cart_ui("qt_cart", "q_prod", "q_grade", "q_qty", "q_up", "q_add_cart")
+        ct, cv, cs, cvat = cart_ui("qt_cart", "q_prod", "q_grade", "q_qty", "q_up", "q_add_cart", mode="demand")
         if st.session_state.qt_cart:
             if st.button("✅ CREATE QUOTATION WITH ALL CART ITEMS!", key="create_qt_cart"):
                 if not qcust: st.error("Pick customer!")
                 else:
                     qno=f"QT-{st.session_state.qt_c:03d}"
-                    nd={}; nd["Quote No"]=qno; nd["Date"]=str(qdate); nd["Customer"]=qcust; nd["Product"]=st.session_state.qt_cart[0]['Product']; nd["Grade"]=st.session_state.qt_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.qt_cart]); nd["Volume m3"]=cv; nd["Price/piece R"]=st.session_state.qt_cart[0]['Price/piece R']; nd["Subtotal"]=cs; nd["VAT"]=cvat; nd["Total R"]=ct; nd["Valid Until"]=str(qvalid); nd["Status"]="Sent - Waiting"; nd["Notes"]=qnotes; nd["Created By"]=role; nd["Items"]=list(st.session_state.qt_cart)
+                    nd={}; nd["Quote No"]=qno; nd["Date"]=str(qdate); nd["Customer"]=qcust; nd["Product"]=st.session_state.qt_cart[0]['Product']; nd["Grade"]=st.session_state.qt_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.qt_cart]); nd["Volume m3"]=cv; nd["Price/piece R"]=st.session_state.qt_cart[0]['Price/piece R']; nd["Subtotal"]=cs; nd["VAT"]=cvat; nd["Total R"]=ct; nd["Valid Until"]=str(qvalid); nd["Status"]="Sent - Waiting"; nd["Notes"]=qnotes; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str(); nd["Items"]=list(st.session_state.qt_cart)
                     if qcust not in st.session_state.customers: st.session_state.customers.append(qcust)
-                    st.session_state.quotes.append(nd); st.session_state.qt_c+=1; st.session_state.qt_cart=[]
-                    save_all(); st.success(f"Quote {qno} created with {len(nd['Items'])} products! (Stock NOT deducted for Quote)"); st.balloons(); st.rerun()
+                    st.session_state.quotes.append(nd); st.session_state.qt_c+=1; audit("CREATE QUOTE", f"{qno} for {qcust}: {len(nd['Items'])} products, R{ct}"); st.session_state.qt_cart=[]
+                    save_all(); st.success(f"Quote {qno} created with {len(nd['Items'])} products! Demand added to Scheduler! (Stock NOT deducted)"); st.balloons(); st.rerun()
         if st.session_state.quotes:
             L("Which Quote?"); qix=st.number_input("",min_value=0,max_value=len(st.session_state.quotes)-1,value=0,label_visibility="collapsed",key="q_conv_ix"); curq=st.session_state.quotes[qix]
             if curq.get("Items"): st.info(f"{curq['Quote No']} - {curq['Customer']} - {len(curq['Items'])} products: "+", ".join([f"{x['Product']} {x['Grade']} x{x['Pieces']}" for x in curq['Items']])+" - R{curq['Total R']}")
@@ -800,15 +834,15 @@ if "📋 Quotations" in tabs:
                     items = curq.get("Items", [{"Product":curq["Product"],"Grade":curq.get("Grade","S5"),"Pieces":curq["Pieces"],"Volume m3":curq["Volume m3"],"Price/piece R":curq["Price/piece R"],"Total R":curq["Total R"]}])
                     blocked=False
                     for itm in items:
-                        if int(float(itm["Pieces"])) > stock_of(itm["Product"], itm.get("Grade","S5")): st.error(f"⛔ BLOCKED! {itm['Product']} Grade {itm.get('Grade','S5')}: Have {stock_of(itm['Product'], itm.get('Grade','S5'))}, Need {itm['Pieces']}"); blocked=True
+                        if int(float(itm["Pieces"])) > stock_of(itm["Product"], itm.get("Grade","S5")): st.error(f"⛔ BLOCKED! Cannot convert - {itm['Product']} Grade {itm.get('Grade','S5')}: Have {stock_of(itm['Product'], itm.get('Grade','S5'))}, Need {itm['Pieces']} - Cut more first, then convert!"); blocked=True
                     if not blocked:
                         ino=f"INV-{st.session_state.inv_c:03d}"; st.session_state.inv_c+=1
-                        nd={}; nd["Invoice No"]=ino; nd["Date"]=str(date.today()); nd["Customer"]=curq["Customer"]; nd["Product"]=curq["Product"]; nd["Grade"]=curq.get("Grade","S5"); nd["Pieces"]=curq["Pieces"]; nd["Volume m3"]=curq["Volume m3"]; nd["Price/piece R"]=curq["Price/piece R"]; nd["Subtotal"]=curq.get("Subtotal",0); nd["VAT"]=curq.get("VAT",0); nd["Total R"]=curq["Total R"]; nd["Payment"]="Credit - Owes"; nd["Status"]="Unpaid - Owes"; nd["Created By"]=role; nd["Items"]=list(items)
+                        nd={}; nd["Invoice No"]=ino; nd["Date"]=str(date.today()); nd["Customer"]=curq["Customer"]; nd["Product"]=curq["Product"]; nd["Grade"]=curq.get("Grade","S5"); nd["Pieces"]=curq["Pieces"]; nd["Volume m3"]=curq["Volume m3"]; nd["Price/piece R"]=curq["Price/piece R"]; nd["Subtotal"]=curq.get("Subtotal",0); nd["VAT"]=curq.get("VAT",0); nd["Total R"]=curq["Total R"]; nd["Payment"]="Credit - Owes"; nd["Status"]="Unpaid - Owes"; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str(); nd["Items"]=list(items)
                         st.session_state.invoices.append(nd)
-                        nd2={}; nd2["Date"]=str(date.today()); nd2["Customer"]=curq["Customer"]; nd2["Product"]=curq["Product"]; nd2["Grade"]=curq.get("Grade","S5"); nd2["Pieces"]=curq["Pieces"]; nd2["Volume m3"]=curq["Volume m3"]; nd2["Price/piece R"]=curq["Price/piece R"]; nd2["Subtotal"]=curq.get("Subtotal",0); nd2["VAT"]=curq.get("VAT",0); nd2["Total R"]=curq["Total R"]; nd2["Payment"]="Credit - Owes"; nd2["Sold By"]=role; nd2["Items"]=list(items)
+                        nd2={}; nd2["Date"]=str(date.today()); nd2["Customer"]=curq["Customer"]; nd2["Product"]=curq["Product"]; nd2["Grade"]=curq.get("Grade","S5"); nd2["Pieces"]=curq["Pieces"]; nd2["Volume m3"]=curq["Volume m3"]; nd2["Price/piece R"]=curq["Price/piece R"]; nd2["Subtotal"]=curq.get("Subtotal",0); nd2["VAT"]=curq.get("VAT",0); nd2["Total R"]=curq["Total R"]; nd2["Payment"]="Credit - Owes"; nd2["Sold By"]=role; nd2["Updated By"]=role; nd2["Updated At"]=now_str(); nd2["Items"]=list(items)
                         st.session_state.sales_logs.append(nd2)
-                        for itm in items: deduct_stock(itm["Product"], itm.get("Grade","S5"), int(float(itm["Pieces"])))
-                        st.session_state.quotes[qix]["Status"]="Accepted - "+ino; save_all(); st.success(f"Converted to {ino}! + Supabase!"); st.balloons(); st.rerun()
+                        for itm in items: deduct_stock(itm["Product"], itm.get("Grade","S5"), int(float(itm["Pieces"])), reason=f"Quote {curq['Quote No']} -> Invoice {ino}")
+                        st.session_state.quotes[qix]["Status"]="Accepted - "+ino; st.session_state.quotes[qix]["Updated By"]=role; st.session_state.quotes[qix]["Updated At"]=now_str(); audit("CONVERT QUOTE", f"{curq['Quote No']} -> {ino} for {curq['Customer']} R{curq['Total R']}"); save_all(); st.success(f"Converted to {ino}! + Logged + Supabase!"); st.balloons(); st.rerun()
             edit_del(st.session_state.quotes,"quote",[("🔢 CORRECT Pieces","Pieces","number"),("💰 CORRECT Total R","Total R","number"),("🗣️ CORRECT Notes","Notes","text")])
 if "👥 Customers" in tabs:
     with sel[ix]:
@@ -821,17 +855,17 @@ if "👥 Customers" in tabs:
         st.dataframe(pd.DataFrame(rows),use_container_width=True)
         L("👤 NEW CUSTOMER - Type ANY!"); nc2=st.text_input("",label_visibility="collapsed",key="nc2",placeholder="Type ANY customer...")
         if st.button("➕ ADD NEW CUSTOMER",key="add_cust2"):
-            if nc2 and nc2 not in st.session_state.customers: st.session_state.customers.append(nc2); save_all(); st.success(f"Added {nc2}! + Supabase!"); st.rerun()
+            if nc2 and nc2 not in st.session_state.customers: st.session_state.customers.append(nc2); audit("ADD CUSTOMER", f"Added {nc2}"); save_all(); st.success(f"Added {nc2}! + Logged + Supabase!"); st.rerun()
             elif nc2 in st.session_state.customers: st.warning("Already exists!")
             else: st.error("Type name!")
 if "🚚 Despatch - Trucks Out" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🚚 Despatch - MULTI-PRODUCT CART! + STOCK GUARD + SUPABASE!")
+        ix+=1; st.subheader("🚚 Despatch - MULTI-PRODUCT CART! + STOCK GUARD (Blocked if no stock) + AUDIT + SUPABASE!")
         if len(st.session_state.despatch_logs)>0:
             ddisp=[]
             for d in st.session_state.despatch_logs:
-                if d.get("Items"): ddisp.append({"Despatch No":d["Despatch No"],"Date":d["Date"],"Customer":d["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in d["Items"]]),"Volume m3":d["Volume m3"],"Truck Reg":d["Truck Reg"],"Driver":d["Driver"],"Status":d["Status"]})
-                else: ddisp.append(d)
+                if d.get("Items"): ddisp.append({"Despatch No":d["Despatch No"],"Date":d["Date"],"Customer":d["Customer"],"Products":", ".join([f"{x['Product']} {x.get('Grade','')} x{x['Pieces']}" for x in d["Items"]]),"Volume m3":d["Volume m3"],"Truck Reg":d["Truck Reg"],"Driver":d["Driver"],"Status":d["Status"],"Updated By":d.get("Updated By",""),"Updated At":d.get("Updated At","")})
+                else: ddisp.append({**d,"Updated By":d.get("Updated By",""),"Updated At":d.get("Updated At","")})
             st.dataframe(pd.DataFrame(ddisp),use_container_width=True)
         st.markdown("### 🛒 CREATE DESPATCH - CART - Many Products, ONE Truck!")
         dcust = cust_picker("CUSTOMER", "dsp_cust")
@@ -840,7 +874,7 @@ if "🚚 Despatch - Trucks Out" in tabs:
         L("👨 DRIVER"); ddriver=st.text_input("",placeholder="Driver name",label_visibility="collapsed",key="dsp_driver")
         L("📞 DRIVER PHONE"); dphone=st.text_input("",placeholder="082 ...",label_visibility="collapsed",key="dsp_phone")
         L("🗣️ NOTES"); dnotes=st.text_area("",label_visibility="collapsed",key="dsp_notes")
-        ct, cv, cs, cvat = cart_ui("dsp_cart", "dsp_prod", "dsp_grade", "dsp_pieces", "dsp_up", "dsp_add_cart")
+        ct, cv, cs, cvat = cart_ui("dsp_cart", "dsp_prod", "dsp_grade", "dsp_pieces", "dsp_up", "dsp_add_cart", mode="block")
         if st.session_state.dsp_cart:
             if st.button("✅ CREATE DESPATCH WITH ALL CART ITEMS!", key="create_dsp_cart"):
                 if not dcust: st.error("Pick customer!")
@@ -851,17 +885,19 @@ if "🚚 Despatch - Trucks Out" in tabs:
                         if int(float(itm['Pieces'])) > stock_of(itm['Product'], itm['Grade']): st.error(f"⛔ BLOCKED! {itm['Product']} Grade {itm['Grade']}: Have {stock_of(itm['Product'], itm['Grade'])}, Want {itm['Pieces']}"); blocked=True
                     if not blocked:
                         dno=f"DSP-{st.session_state.dsp_c:03d}"; st.session_state.dsp_c+=1
-                        nd={}; nd["Despatch No"]=dno; nd["Date"]=str(ddate); nd["Customer"]=dcust; nd["Order No"]="-"; nd["Product"]=st.session_state.dsp_cart[0]['Product']; nd["Grade"]=st.session_state.dsp_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.dsp_cart]); nd["Volume m3"]=cv; nd["Total R"]=ct; nd["Truck Reg"]=dtruck; nd["Driver"]=ddriver; nd["Driver Phone"]=dphone; nd["Loaded By"]=role; nd["Status"]="On Truck - On The Road"; nd["Notes"]=dnotes; nd["Created By"]=role; nd["Items"]=list(st.session_state.dsp_cart)
+                        nd={}; nd["Despatch No"]=dno; nd["Date"]=str(ddate); nd["Customer"]=dcust; nd["Order No"]="-"; nd["Product"]=st.session_state.dsp_cart[0]['Product']; nd["Grade"]=st.session_state.dsp_cart[0]['Grade']; nd["Pieces"]=sum([int(float(x['Pieces'])) for x in st.session_state.dsp_cart]); nd["Volume m3"]=cv; nd["Total R"]=ct; nd["Truck Reg"]=dtruck; nd["Driver"]=ddriver; nd["Driver Phone"]=dphone; nd["Loaded By"]=role; nd["Status"]="On Truck - On The Road"; nd["Notes"]=dnotes; nd["Created By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str(); nd["Items"]=list(st.session_state.dsp_cart)
                         st.session_state.despatch_logs.append(nd)
-                        for itm in st.session_state.dsp_cart: deduct_stock(itm['Product'], itm['Grade'], int(float(itm['Pieces'])))
+                        for itm in st.session_state.dsp_cart: deduct_stock(itm['Product'], itm['Grade'], int(float(itm['Pieces'])), reason=f"Despatch {dno} to {dcust}")
+                        audit("DESPATCH", f"{dno} to {dcust}: {len(nd['Items'])} products, Truck {dtruck}, Driver {ddriver}")
                         st.session_state.dsp_cart=[]
-                        save_all(); st.success(f"Despatch {dno} created with {len(nd['Items'])} products! + Supabase!"); st.balloons(); st.rerun()
+                        save_all(); st.success(f"Despatch {dno} created with {len(nd['Items'])} products! + Logged + Supabase!"); st.balloons(); st.rerun()
         if st.session_state.despatch_logs:
+            L("Which Despatch To Print?"); dix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_print_ix"); curd=st.session_state.despatch```python
             L("Which Despatch To Print?"); dix=st.number_input("",min_value=0,max_value=len(st.session_state.despatch_logs)-1,value=0,label_visibility="collapsed",key="dsp_print_ix"); curd=st.session_state.despatch_logs[dix]; st.download_button("📄 Download Despatch PDF - Beautiful Multi-Product",data=desp_pdf(curd),file_name=f"{curd['Despatch No']}.pdf",mime="application/pdf",key=f"pdf_dsp_{dix}")
             edit_del(st.session_state.despatch_logs,"dsp",[("🔢 CORRECT Pieces","Pieces","number"),("✅ CORRECT Status","Status","text"),("🚚 CORRECT Truck","Truck Reg","text")])
 if "🔧 Maintenance" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🔧 Maintenance - Machines")
+        ix+=1; st.subheader("🔧 Maintenance - Machines - Logged!")
         st.dataframe(pd.DataFrame(st.session_state.machines),use_container_width=True)
         with st.form("maint_f"):
             L("🔧 MACHINE"); mm=st.selectbox("",mach_opts(),label_visibility="collapsed",key="maint_mach")
@@ -869,14 +905,14 @@ if "🔧 Maintenance" in tabs:
             L("💰 COST R"); mc=st.number_input("",min_value=0,value=850,label_visibility="collapsed",key="maint_cost")
             if st.form_submit_button("✅ SAVE MAINTENANCE!"):
                 if mw:
-                    nd={}; nd["Date"]=str(date.today()); nd["Machine"]=mm; nd["What Was Done"]=mw; nd["Description"]=mw; nd["Cost R"]=mc; nd["Logged By"]=role; nd["Status After"]="Good"
-                    st.session_state.maint_logs.append(nd); save_all(); st.success("Saved + Supabase!"); st.rerun()
+                    nd={}; nd["Date"]=str(date.today()); nd["Machine"]=mm; nd["What Was Done"]=mw; nd["Description"]=mw; nd["Cost R"]=mc; nd["Logged By"]=role; nd["Status After"]="Good"; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                    st.session_state.maint_logs.append(nd); audit("MAINTENANCE", f"{mm}: {mw} R{mc}"); save_all(); st.success("Saved + Logged + Supabase!"); st.rerun()
                 else: st.error("Write what was done!")
         st.dataframe(pd.DataFrame(st.session_state.maint_logs),use_container_width=True)
         st.markdown("### 📅 Maintenance Due"); st.dataframe(pd.DataFrame(st.session_state.maint_due),use_container_width=True)
 if "🛠️ Jobcards" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🛠️ Jobcards - Broken Machines - Fix It!")
+        ix+=1; st.subheader("🛠️ Jobcards - Broken Machines - Fix It! - Logged!")
         st.dataframe(pd.DataFrame(st.session_state.jobcards),use_container_width=True)
         with st.form("jc_f"):
             L("🔧 MACHINE"); jm=st.selectbox("",mach_opts(),label_visibility="collapsed",key="jc_mach")
@@ -886,8 +922,8 @@ if "🛠️ Jobcards" in tabs:
             if st.form_submit_button("✅ CREATE JOBCARD!"):
                 if jt and jd:
                     nid=st.session_state.jc_c; st.session_state.jc_c+=1
-                    nd={}; nd["id"]=nid; nd["Date"]=str(date.today()); nd["Requested By"]=role; nd["Machine"]=jm; nd["Priority"]=jp; nd["Title"]=jt; nd["Description"]=jd; nd["Status"]="OPEN - NEEDS ATTENTION"; nd["Assigned To"]="Maintenance Manager"; nd["Done Date"]=""
-                    st.session_state.jobcards.append(nd); save_all(); st.success("Jobcard created + Supabase!"); st.rerun()
+                    nd={}; nd["id"]=nid; nd["Date"]=str(date.today()); nd["Requested By"]=role; nd["Machine"]=jm; nd["Priority"]=jp; nd["Title"]=jt; nd["Description"]=jd; nd["Status"]="OPEN - NEEDS ATTENTION"; nd["Assigned To"]="Maintenance Manager"; nd["Done Date"]=""; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                    st.session_state.jobcards.append(nd); audit("JOBCARD", f"#{nid} {jm}: {jt} - {jp}"); save_all(); st.success("Jobcard created + Logged + Supabase!"); st.rerun()
                 else: st.error("Fill Title + Description!")
         edit_del(st.session_state.jobcards,"jc",[("✅ CORRECT Status","Status","text"),("🗣️ CORRECT Description","Description","text")])
 if "👷 Foreman - Today" in tabs:
@@ -897,10 +933,11 @@ if "👷 Foreman - Today" in tabs:
         st.write("**Workers:** 12 present, 2 absent - Sipho, Thabo absent")
         st.write("**Machines:** Band Saw 1 Working, Band Saw 2 Blade Dull, Planer Broken - Call Mechanic")
         st.dataframe(pd.DataFrame(st.session_state.schedule),use_container_width=True)
-        if st.button("✅ Report Day Done"): st.success("Day reported to Mill Manager!")
+        if st.button("✅ Report Day Done"):
+            audit("FOREMAN REPORT", "Foreman reported day done"); save_all(); st.success("Day reported to Mill Manager + Logged!")
 if "🏭 Production" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🏭 Production - Schedule")
+        ix+=1; st.subheader("🏭 Production - Schedule - Logged!")
         st.dataframe(pd.DataFrame(st.session_state.schedule),use_container_width=True)
         with st.form("sched_f"):
             L("👷 WORKER"); sw=st.text_input("",value="Sipho",label_visibility="collapsed",key="sched_worker")
@@ -908,11 +945,11 @@ if "🏭 Production" in tabs:
             L("📋 TASK"); stask=st.text_input("",label_visibility="collapsed",key="sched_task",placeholder="e.g Cut 38x114 for Mkhuhlu")
             if st.form_submit_button("✅ ADD TO SCHEDULE!"):
                 if stask:
-                    nd={}; nd["Date"]=str(date.today()); nd["Worker"]=sw; nd["Shift"]="Morning 06:00-14:00"; nd["Machine"]=sm; nd["Task"]=stask; nd["Target Vol m3"]=6.24; nd["Description"]=stask
-                    st.session_state.schedule.append(nd); save_all(); st.success("Scheduled + Supabase!"); st.rerun()
+                    nd={}; nd["Date"]=str(date.today()); nd["Worker"]=sw; nd["Shift"]="Morning 06:00-14:00"; nd["Machine"]=sm; nd["Task"]=stask; nd["Target Vol m3"]=6.24; nd["Description"]=stask; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                    st.session_state.schedule.append(nd); audit("SCHEDULE", f"{sw} on {sm}: {stask}"); save_all(); st.success("Scheduled + Logged + Supabase!"); st.rerun()
 if "🪵 Log Yard" in tabs:
     with sel[ix]:
-        ix+=1; st.subheader("🪵 Log Yard - Diameter + Length ONLY - Collector")
+        ix+=1; st.subheader("🪵 Log Yard - Diameter + Length ONLY - Collector - Logged!")
         st.info("Collector: Enter Diameter + Length ONLY! System calculates Volume!")
         st.dataframe(pd.DataFrame(st.session_state.log_intake),use_container_width=True)
         with st.form("log_f"):
@@ -929,8 +966,25 @@ if "🪵 Log Yard" in tabs:
             L("🗣️ DESCRIPTION"); ldesc=st.text_area("",label_visibility="collapsed",key="log_desc")
             if st.form_submit_button("✅ SAVE LOG INTAKE!"):
                 if lsup and ldesc:
-                    nd={}; nd["Date"]=str(ldate); nd["Supplier"]=lsup; nd["Species"]=lsp; nd["No. Logs"]=lno; nd["Length m"]=llen; nd["Avg Diameter cm"]=ldia; nd["Vol per Log m3"]=lvol_per; nd["Total Vol m3"]=ltot; nd["Description"]=ldesc; nd["Collected By"]=role
-                    st.session_state.log_intake.append(nd); save_all(); st.success("Saved! Wetmill will see this LIVE! + Supabase!"); st.balloons(); st.rerun()
+                    nd={}; nd["Date"]=str(ldate); nd["Supplier"]=lsup; nd["Species"]=lsp; nd["No. Logs"]=lno; nd["Length m"]=llen; nd["Avg Diameter cm"]=ldia; nd["Vol per Log m3"]=lvol_per; nd["Total Vol m3"]=ltot; nd["Description"]=ldesc; nd["Collected By"]=role; nd["Updated By"]=role; nd["Updated At"]=now_str()
+                    st.session_state.log_intake.append(nd); audit("LOG INTAKE", f"{lsup} {lsp}: {lno} logs = {ltot} m3"); save_all(); st.success("Saved! Wetmill will see this LIVE! + Logged + Supabase!"); st.balloons(); st.rerun()
                 else: st.error("Fill Supplier + Description!")
         edit_del(st.session_state.log_intake,"log",[("🪵 CORRECT No. Logs","No. Logs","number"),("🗣️ CORRECT Description","Description","text")])
-st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Grades S7 / S5 / XXXXX - VAT 15% - STOCK GUARD ON - SUPABASE FOREVER ☁️ - MULTI-PRODUCT CART 🛒 - SAWMILL CATALOGUE FILTER - FIXED KeyError ✅</p>",unsafe_allow_html=True)
+if "📜 Audit Trail - Who Changed What?" in tabs:
+    with sel[ix]:
+        ix+=1; st.subheader("📜 Audit Trail - Who Changed What, When? - Only Mill Manager!")
+        st.info("Every TOP-UP, EDIT, DELETE, SALE, INVOICE, DESPATCH, KILN, CUT is logged here with WHO + TIME. This is your proof!")
+        L("🔍 FILTER AUDIT"); afilt = st.text_input("", placeholder="🔍 Type to filter... e.g foreman, TOP-UP, DELETE, Sabie...", label_visibility="collapsed", key="audit_filter")
+        afilt_user = st.selectbox("Filter by Who", ["All Users"] + sorted(list(set([x.get("Who","") for x in st.session_state.audit_logs]))), key="audit_user_filter")
+        rows=[]
+        for a in st.session_state.audit_logs:
+            if afilt and afilt.lower() not in str(a).lower(): continue
+            if afilt_user!="All Users" and a.get("Who","")!=afilt_user: continue
+            rows.append(a)
+        st.metric("Total Changes Logged", f"{len(st.session_state.audit_logs)}", f"Showing {len(rows)}")
+        st.dataframe(pd.DataFrame(rows), use_container_width=True)
+        if st.button("📄 Download Audit PDF"):
+            st.download_button("📄 Download Audit Trail PDF", data=pdf("Audit Trail - Who Changed What?", [f"{x.get('Time','')} | {x.get('Who','')} | {x.get('Action','')} | {x.get('Details','')}" for x in st.session_state.audit_logs]), file_name="audit_trail.pdf", mime="application/pdf", key="pdf_audit")
+        if st.button("🗑️ CLEAR AUDIT (Mill Manager Only)"):
+            audit("CLEAR AUDIT", "Audit cleared by Mill Manager"); st.session_state.audit_logs=[]; save_all(); st.success("Audit cleared + Logged!"); st.rerun()
+st.markdown("<p style='color:white;text-align:center'>MillPro SA © 2026 - From Log To Money - Grades S7 / S5 / XXXXX - VAT 15% - AUDIT ON - DEMAND NEVER BLOCKED, SALES BLOCKED IF NO STOCK - SUPABASE FOREVER ☁️ - MULTI-PRODUCT CART 🛒 - SAWMILL CATALOGUE FILTER</p>",unsafe_allow_html=True)
